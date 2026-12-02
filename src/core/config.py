@@ -16,9 +16,9 @@ class Settings(BaseSettings):
 class LLMSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    NVIDIA_API_KEY: str
-    NVIDIA_BASE_URL: str
-    LLM_MODEL: str
+    LITELLM_PROXY_URL: str
+    LITELLM_API_KEY: str
+    LITELLM_MODEL: str
 
 
 # settings = Settings()

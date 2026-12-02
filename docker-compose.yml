@@ -50,7 +50,33 @@ services:
       redis:
         condition: service_healthy
 
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.108.22
+    container_name: albot-litellm
+    restart: unless-stopped
 
+    command:
+      - "--config"
+      - "/app/config.yaml"
+      - "--port"
+      - "4000"
+
+    ports:
+      - "127.0.0.1:${LITELLM_PORT:-4000}:4000"
+
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY}
+      NVIDIA_BASE_URL: ${NVIDIA_BASE_URL}
+      DATABASE_URL: "postgresql://${LITELLM_DB_USER}:${LITELLM_DB_PASSWORD}@db:5432/${LITELLM_DB_NAME}"
+
+    volumes:
+      - ./src/adapters/litellm/config.yaml:/app/config.yaml:ro
+
+    depends_on:
+      db:
+        condition: service_healthy
   db:
     image: postgres:16
     environment:
