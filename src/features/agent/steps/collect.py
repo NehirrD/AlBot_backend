@@ -10,5 +10,5 @@ class CollectStep(BaseStep):
         return StepResult(
             data={"products": products},
             summary=f"{len(products)} products collected",
-            public_message=f"{len(products)} I’ve found a few laptops; I’m checking it wheter it is suitable...",
+            public_message=f"{len(products)} laptop buldum, kriterlerine uyup uymadığını kontrol ediyorum...",
         )

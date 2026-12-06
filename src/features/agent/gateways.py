@@ -1,13 +1,14 @@
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Protocol
 import json
-import re
 from adapters.llm.dtos.llm_request_dto import LLMRequestDto, Message
 from adapters.llm.llm_base import BaseLLMAdapter
-from features.agent.prompts import PLAN_SYSTEM_PROMPT
+from features.agent.prompts import PLAN_SYSTEM_PROMPT, RANK_SYSTEM_PROMPT
+
 
 class LLMGateway(Protocol):
     async def plan(self, query: str) -> dict: ...
+    async def rank(self, query: str, filters: dict, products: list[dict]) -> dict: ...
 
 
 class DatasetGateway(Protocol):
@@ -15,25 +16,48 @@ class DatasetGateway(Protocol):
 
 
 class RealLLM:
+    MAX_ATTEMPTS = 2
+
     def __init__(self, adapter: BaseLLMAdapter):
         self.adapter = adapter
 
     async def plan(self, query: str) -> dict:
-        request = LLMRequestDto(
-            messages=[
-                Message(role="system", content=PLAN_SYSTEM_PROMPT),
-                Message(role="user", content=query),
-            ],
-            temperature=0.2,
-            max_tokens=500,
+        return await self._ask_json(PLAN_SYSTEM_PROMPT, query, temperature=0.2)
+
+    async def rank(self, query: str, filters: dict, products: list[dict]) -> dict:
+        payload = {
+            "user_request": query,
+            "requirements": filters.get("requirements", {}),
+            "candidates": products,
+        }
+        return await self._ask_json(
+            RANK_SYSTEM_PROMPT, json.dumps(payload, ensure_ascii=False), temperature=0.3
         )
-        response = await self.adapter.generate(request)
-        return self._parse_json(response.content)
+
+    async def _ask_json(self, system_prompt: str, user_content: str, temperature: float) -> dict:
+        last_error: Exception | None = None
+        for _ in range(self.MAX_ATTEMPTS):
+            request = LLMRequestDto(
+                messages=[
+                    Message(role="system", content=system_prompt),
+                    Message(role="user", content=user_content),
+                ],
+                temperature=temperature,
+                max_tokens=4000,
+            )
+            response = await self.adapter.generate(request)
+            try:
+                return self._parse_json(response.content)
+            except json.JSONDecodeError as error:
+                last_error = error
+        raise ValueError(f"LLM geçerli JSON döndürmedi ({self.MAX_ATTEMPTS} deneme): {last_error}")
 
     @staticmethod
     def _parse_json(text: str) -> dict:
-        text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.MULTILINE).strip()
-        return json.loads(text)
+        start, end = text.find("{"), text.rfind("}")
+        if start == -1 or end <= start:
+            raise json.JSONDecodeError("JSON object not found", text, 0)
+        return json.loads(text[start : end + 1])
 
 
 class FakeDataset:
@@ -46,7 +70,7 @@ class FakeDataset:
         {"id": "6", "title": "Monster Abra A5 RTX 3050", "price": 36000, "ram_gb": 8, "gpu": "RTX 3050"},
     ]
 
-#It returns a copy of the list
+    # Listenin kopyasını döner
     async def all(self) -> list[dict]:
         return list(self._ROWS)
 
