@@ -93,7 +93,8 @@ services:
       retries: 5
 
   rabbitmq:
-    image: rabbitmq:4.2-management
+    # 4.3+: our retry design relies on reject counting as a delivery (x-delivery-limit).
+    image: rabbitmq:4.3-management
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-albot}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-albot_local_pw}
