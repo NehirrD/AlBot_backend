@@ -1,15 +1,15 @@
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from adapters.llm.llm_adapter import LLMAdapter
-from features.agent.context_dossier import ContextDossier
+from features.agent.internal.context_dossier import ContextDossier
 from features.agent.dtos import (
     JobEventResponse, JobResponse, JobResultResponse, RecommendationResponse, RunRequest,
 )
-from features.agent.fsm import Step
-from features.agent.gateways import ContextToolBox, FakeDataset, RealLLM
-from features.agent.orchestrator import Orchestrator
-from features.agent.repository import AgentRepository
-from features.agent.session_setup import ensure_session
+from features.agent.internal.fsm import Step
+from features.agent.internal.gateways import ContextToolBox, FakeDataset, RealLLM
+from features.agent.internal.orchestrator import Orchestrator
+from features.agent.internal.repository import AgentRepository
+from features.agent.internal.session_setup import ensure_session
 from features.agent.steps.collect import CollectStep
 from features.agent.steps.plan import PlanStep
 from features.agent.steps.rank import RankStep

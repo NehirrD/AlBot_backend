@@ -1,10 +1,10 @@
 import asyncio
 from uuid import uuid4
 
-from features.agent.context_dossier import ContextDossier
-from features.agent.fsm import Step
-from features.agent.gateways import ContextToolBox, FakeDataset
-from features.agent.orchestrator import Orchestrator
+from features.agent.internal.context_dossier import ContextDossier
+from features.agent.internal.fsm import Step
+from features.agent.internal.gateways import ContextToolBox, FakeDataset
+from features.agent.internal.orchestrator import Orchestrator
 from features.agent.steps.collect import CollectStep
 from features.agent.steps.plan import PlanStep
 from features.agent.steps.rank import RankStep

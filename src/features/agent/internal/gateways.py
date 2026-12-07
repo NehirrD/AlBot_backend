@@ -3,7 +3,7 @@ from typing import Protocol
 import json
 from adapters.llm.dtos.llm_request_dto import LLMRequestDto, Message
 from adapters.llm.llm_base import BaseLLMAdapter
-from features.agent.prompts import PLAN_SYSTEM_PROMPT, RANK_SYSTEM_PROMPT
+from features.agent.internal.prompts import PLAN_SYSTEM_PROMPT, RANK_SYSTEM_PROMPT
 
 
 class LLMGateway(Protocol):

@@ -1,8 +1,8 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from features.agent.context_dossier import ContextDossier
-from features.agent.fsm import Step
-from features.agent.gateways import ContextToolBox
+from features.agent.internal.context_dossier import ContextDossier
+from features.agent.internal.fsm import Step
+from features.agent.internal.gateways import ContextToolBox
 
 @dataclass
 class StepResult:

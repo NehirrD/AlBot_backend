@@ -1,5 +1,5 @@
-from features.agent.fsm import Step
-from core.agent.base import BaseStep, StepResult
+from features.agent.internal.fsm import Step
+from features.agent.steps.base import BaseStep, StepResult
 
 
 class ValidateStep(BaseStep):

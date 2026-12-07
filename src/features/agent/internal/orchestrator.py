@@ -1,7 +1,7 @@
-from core.agent.base import BaseStep
-from features.agent.context_dossier import ContextDossier
-from features.agent.fsm import DEFAULT_NEXT, Step, check
-from features.agent.gateways import ContextToolBox
+from features.agent.steps.base import BaseStep
+from features.agent.internal.context_dossier import ContextDossier
+from features.agent.internal.fsm import DEFAULT_NEXT, Step, check
+from features.agent.internal.gateways import ContextToolBox
 from features.agent.models import JobStatus
 
 

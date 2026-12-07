@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from uuid import UUID
-from features.agent.fsm import DEFAULT_NEXT, Step
+from features.agent.internal.fsm import DEFAULT_NEXT, Step
 
 @dataclass
 class ContextDossier:

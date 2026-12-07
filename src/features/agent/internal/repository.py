@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert  # upsert için Postgres'e özel insert
 from core.database import SessionLocal
-from features.agent.context_dossier import ContextDossier
+from features.agent.internal.context_dossier import ContextDossier
 from features.agent.models import ContextLog, JobStatus, Recommendation, SearchJob
 from features.catalog.models import Product
 
