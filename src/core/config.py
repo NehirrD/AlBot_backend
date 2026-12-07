@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     database_url: str
     # DATABASE_URL: str
 
+    SEARXNG_URL: str = "http://searxng:8080"
+
 
 class LLMSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
