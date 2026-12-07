@@ -14,6 +14,9 @@ class Settings(BaseSettings):
 
     SEARXNG_URL: str = "http://searxng:8080"
 
+    # The default matches the rabbitmq service in docker-compose.yml.
+    RABBITMQ_URL: str = "amqp://albot:albot_local_pw@rabbitmq:5672/"
+
 
 class LLMSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

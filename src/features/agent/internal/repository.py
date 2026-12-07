@@ -1,8 +1,8 @@
 # DB ile konuşan tek yer. Orchestrator ve router SQL yazmaz, bu sınıfı çağırır.
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import Update, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert  # upsert için Postgres'e özel insert
 from core.database import SessionLocal
 from features.agent.internal.context_dossier import ContextDossier
@@ -20,6 +20,109 @@ class AgentRepository:
             job_id = job.id
             await db.commit()
             return job_id
+
+    async def create_queued_job(self, session_id: UUID, user_message: str) -> UUID:
+        """Creates a job with status ``queued`` plus its first journal row, in one transaction.
+
+        The worker rebuilds the run from the database (``load_dossier``), and
+        ``load_dossier`` reads the user's query from the ``user_message`` event.
+        So that event must exist before the run id is published.
+        """
+        async with SessionLocal() as db:
+            job = SearchJob(session_id=session_id, status=JobStatus.QUEUED)
+            db.add(job)
+            await db.flush()  # sends the INSERT so job.id is known
+            db.add(ContextLog(
+                session_id=session_id, job_id=job.id, seq=1, kind="user_message",
+                actor="user", step=None, replan_round=1, summary=user_message,
+                public_message=None, data={},
+            ))
+            job_id = job.id
+            await db.commit()
+            return job_id
+
+    @staticmethod
+    def claim_statement(job_id: UUID, worker_id: str, lease_seconds: int) -> Update:
+        """The atomic claim as a SQLAlchemy statement (separate so tests can inspect it).
+
+        Renders as::
+
+            UPDATE search_jobs
+            SET status='running', claimed_by=:worker_id, lease_until=now() + :lease
+            WHERE id = :job_id
+              AND (status = 'queued' OR (status = 'running' AND lease_until < now()))
+            RETURNING id
+
+        A job can be claimed when nobody has started it yet (``queued``), or when
+        the worker that started it stopped renewing its lease (it crashed).
+        A completed, failed or cancelled job never matches.
+        """
+        return (
+            update(SearchJob)
+            .where(
+                SearchJob.id == job_id,
+                or_(
+                    SearchJob.status == JobStatus.QUEUED,
+                    and_(SearchJob.status == JobStatus.RUNNING, SearchJob.lease_until < func.now()),
+                ),
+            )
+            .values(
+                status=JobStatus.RUNNING,
+                claimed_by=worker_id,
+                lease_until=func.now() + timedelta(seconds=lease_seconds),
+            )
+            .returning(SearchJob.id)
+            # Nothing is loaded in this session, so there is nothing for the ORM to sync.
+            .execution_options(synchronize_session=False)
+        )
+
+    async def claim_job(self, job_id: UUID, worker_id: str, lease_seconds: int) -> bool:
+        """Atomically claims a job for one worker. True = this worker may run it.
+
+        One UPDATE ... RETURNING is atomic in PostgreSQL: if two workers race for
+        the same job, the row lock makes the second UPDATE re-check the WHERE
+        clause after the first commits, and it then matches nothing.
+        """
+        async with SessionLocal() as db:
+            result = await db.execute(self.claim_statement(job_id, worker_id, lease_seconds))
+            claimed = result.scalar_one_or_none() is not None
+            await db.commit()
+            return claimed
+
+    async def release_claim(self, job_id: UUID, worker_id: str) -> None:
+        """Ends this worker's lease now, so a redelivered message can claim the job again.
+
+        Called before a transient error sends the message back to the queue.
+        Without it, the redelivery would find our still-valid lease and skip the run.
+        """
+        async with SessionLocal() as db:
+            await db.execute(
+                update(SearchJob)
+                .where(SearchJob.id == job_id, SearchJob.claimed_by == worker_id,
+                       SearchJob.status == JobStatus.RUNNING)
+                .values(lease_until=func.now())
+                .execution_options(synchronize_session=False)
+            )
+            await db.commit()
+
+    async def fail_job(self, job_id: UUID, error: str) -> bool:
+        """Marks a job ``failed`` unless it already finished. True = a row was changed.
+
+        A finished job (completed, failed, cancelled) is never overwritten: a late
+        duplicate message must not turn a completed run into a failed one.
+        """
+        async with SessionLocal() as db:
+            result = await db.execute(
+                update(SearchJob)
+                .where(SearchJob.id == job_id,
+                       SearchJob.status.in_([JobStatus.QUEUED, JobStatus.RUNNING]))
+                .values(status=JobStatus.FAILED, last_error=error, finished_at=func.now())
+                .returning(SearchJob.id)
+                .execution_options(synchronize_session=False)
+            )
+            changed = result.scalar_one_or_none() is not None
+            await db.commit()
+            return changed
 
     async def flush_events(self, dossier: ContextDossier) -> None:
         new_events = dossier.events[dossier.saved:]
