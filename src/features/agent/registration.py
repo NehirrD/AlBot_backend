@@ -10,8 +10,11 @@ functions, and the router gets the facade through ``get_agent_facade()``.
 """
 from functools import cache
 
+from faststream.rabbit import RabbitBroker
+
 from adapters.llm.factory import create_llm_adapter
 from adapters.searxng.searxng_adapter import SearxngAdapter
+from core.rabbitmq import RunPublisher, get_broker
 from features.agent.categories.base import CategoryProfile
 from features.agent.categories.laptop import LaptopProfile
 from features.agent.facade import AgentFacade
@@ -81,13 +84,19 @@ def build_orchestrator(repository: AgentRepository) -> Orchestrator:
     return Orchestrator(build_steps(), context_tool_box, repository)
 
 
-def build_agent_facade() -> AgentFacade:
+def build_agent_facade(broker: RabbitBroker | None = None) -> AgentFacade:
+    """Builds the facade. Nothing connects here (no DB, RabbitMQ or LLM calls).
+
+    ``broker`` is the RabbitMQ broker used to publish new runs. The API leaves it
+    out and gets the shared API broker; the worker passes its own broker.
+    """
     repository = AgentRepository()
     return AgentFacade(
         repository=repository,
         orchestrator=build_orchestrator(repository),
         ingress=build_ingress_pipeline(),
         egress=build_egress_pipeline(),
+        publisher=RunPublisher(broker or get_broker()),
     )
 
 

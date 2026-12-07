@@ -10,6 +10,19 @@ from features.catalog.dtos import ProductResponse
 class RunRequest(BaseModel):
     query: str
 
+
+class StartRunRequest(BaseModel):
+    """Body of POST /agent/runs (see docs/api-contract.md, "start a run")."""
+    message: str
+    session_id: UUID | None = None  # None = start a new chat session
+
+
+class StartRunResponse(BaseModel):
+    """202 body of POST /agent/runs: the run is queued, not finished."""
+    run_id: UUID
+    session_id: UUID
+    status: JobStatus
+
 # Responses (users):
 
 class JobResponse(BaseModel):

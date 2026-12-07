@@ -1,14 +1,28 @@
 """HTTP endpoints of the agent feature. Thin: every endpoint only calls AgentFacade."""
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 
-from features.agent.dtos import JobEventResponse, JobResponse, JobResultResponse, RunRequest
+from features.agent.dtos import (
+    JobEventResponse,
+    JobResponse,
+    JobResultResponse,
+    RunRequest,
+    StartRunRequest,
+    StartRunResponse,
+)
 from features.agent.facade import AgentFacade
 from features.agent.registration import get_agent_facade
 from features.auth.dependencies import CurrentUser, get_current_user
 
 router = APIRouter(prefix="/agent", tags=["agent"])
+
+
+@router.post("/runs", status_code=status.HTTP_202_ACCEPTED, response_model=StartRunResponse)
+async def start_run(body: StartRunRequest, user: CurrentUser = Depends(get_current_user),
+                    facade: AgentFacade = Depends(get_agent_facade)):
+    """Queues a run and returns at once (202). A worker runs it in the background."""
+    return await facade.start_run(user, body.message, body.session_id)
 
 
 @router.post("/run-demo")

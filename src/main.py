@@ -1,12 +1,30 @@
 # Creates the FastAPI app, registers the feature routers and exception handlers, and serves as the application entry point.
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from core.config import settings
 from core.exceptions import ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
+from core.rabbitmq import declare_topology, get_broker
 from features.auth.dependencies import CurrentUser, get_current_user, require_role
 from features.agent.router import router as agent_router
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # The API only publishes to RabbitMQ; it never consumes. Connect once at
+    # startup, make sure the queues exist, and close the connection on shutdown.
+    broker = get_broker()
+    await broker.connect()
+    await declare_topology(broker)
+    try:
+        yield
+    finally:
+        await broker.stop()
+
+
 app=FastAPI(
+    lifespan=lifespan,
     swagger_ui_init_oauth={
         "clientId": settings.ZITADEL_CLIENT_ID,
         "usePkceWithAuthorizationCodeGrant": True,
