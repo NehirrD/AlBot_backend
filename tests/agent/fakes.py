@@ -1,4 +1,5 @@
-"""In-memory fakes for the queue tests: no database, no RabbitMQ, no LLM."""
+"""In-memory fakes for the agent tests: no database, no RabbitMQ, no Redis, no LLM."""
+from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
 from features.agent.facade import AgentFacade
@@ -28,11 +29,24 @@ class FakeRepository:
         self.claims: list[tuple[UUID, str, int]] = []
         self.released: list[tuple[UUID, str]] = []
         self.failed: list[tuple[UUID, str]] = []
+        self.owners: dict[UUID, str] = {}  # job id -> user sub
+        self.journal: dict[UUID, list[dict]] = {}  # job id -> journal events
+        self.log: list[str] = []  # call order, shared with FakeProgressBus in some tests
 
-    def add_job(self, status: JobStatus = JobStatus.QUEUED) -> UUID:
+    def add_job(self, status: JobStatus = JobStatus.QUEUED, owner: str = "u1",
+                journal: list[dict] | None = None) -> UUID:
         job_id = uuid4()
         self.jobs[job_id] = FakeJob(job_id, uuid4(), status)
+        self.owners[job_id] = owner
+        self.journal[job_id] = journal or []
         return job_id
+
+    async def job_belongs_to(self, job_id: UUID, user_sub: str) -> bool:
+        return self.owners.get(job_id) == user_sub
+
+    async def events_after(self, job_id: UUID, seq: int) -> list[dict]:
+        self.log.append("replay")
+        return [e for e in self.journal.get(job_id, []) if e["seq"] > seq]
 
     async def create_queued_job(self, session_id: UUID, user_message: str) -> UUID:
         job_id = uuid4()
@@ -92,6 +106,60 @@ class FakePublisher:
         self.published.append(run_id)
 
 
+class FakeProgressBus:
+    """Stands in for RedisProgressBus.
+
+    ``publish`` records events. ``subscribe`` yields the scripted ``live`` events
+    (dicts, or None for an idle tick) and then stops.
+    """
+
+    def __init__(self, live: list[dict | None] | None = None, log: list[str] | None = None,
+                 fail: bool = False):
+        self.live = live or []
+        self.log = log if log is not None else []
+        self.fail = fail
+        self.published: list[tuple[UUID, dict]] = []
+
+    async def publish(self, run_id: UUID, event: dict) -> None:
+        if self.fail:
+            raise ConnectionError("redis is down")
+        self.log.append(f"publish:{event['seq']}")
+        self.published.append((run_id, event))
+
+    @asynccontextmanager
+    async def subscribe(self, run_id: UUID):
+        self.log.append("subscribe")
+
+        async def listen():
+            for event in self.live:
+                yield event
+
+        yield listen()
+
+
+class JournalRepository:
+    """Mimics what the Orchestrator writes: journal rows, run row, recommendations."""
+
+    def __init__(self, log: list[str] | None = None):
+        self.log = log if log is not None else []
+        self.journal: list[dict] = []
+        self.updates: list[dict] = []
+        self.recommendations: list[dict] = []
+
+    async def flush_events(self, dossier: ContextDossier) -> None:
+        new_events = dossier.events[dossier.saved:]
+        for event in new_events:
+            self.log.append(f"journal:{event['seq']}")
+            self.journal.append(dict(event))
+        dossier.saved = len(dossier.events)
+
+    async def update_job(self, job_id: UUID, **values) -> None:
+        self.updates.append(values)
+
+    async def save_recommendations(self, job_id: UUID, recs: list[dict]) -> None:
+        self.recommendations = recs
+
+
 class FakeSessions:
     """Stands in for ensure_session: returns the given session id or a new one."""
 
@@ -104,7 +172,7 @@ class FakeSessions:
 
 
 def make_facade(repository=None, orchestrator=None, publisher=None, sessions=None,
-                max_chars: int = 2000) -> AgentFacade:
+                max_chars: int = 2000, progress_bus=None) -> AgentFacade:
     return AgentFacade(
         repository=repository or FakeRepository(),
         orchestrator=orchestrator or FakeOrchestrator(),
@@ -112,4 +180,5 @@ def make_facade(repository=None, orchestrator=None, publisher=None, sessions=Non
         egress=EgressPipeline([]),
         publisher=publisher or FakePublisher(),
         session_setup=sessions or FakeSessions(),
+        progress_bus=progress_bus or FakeProgressBus(),
     )

@@ -6,5 +6,6 @@ class EgressPipeline(Pipeline):
     """Checks (and may clean) progress messages and the final result before the user sees them.
 
     Guards come from ``EGRESS_GUARDS`` in ``registration.py``.
-    Not wired yet: the orchestrator will call it when progress is streamed over SSE.
+    The orchestrator runs it through ``internal/run_output.py`` before anything is
+    written to the journal or published to Redis.
     """

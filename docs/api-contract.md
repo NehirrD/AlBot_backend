@@ -2,8 +2,8 @@
 
 The HTTP contract between the Albot backend and the Vue frontend. The frontend can code against this now, using mocks (see section 9).
 
-> **Status: draft, not implemented.**
-> This document uses the **target** names: `runs`, `run_id`, `/api/runs`. The backend today still says `jobs` / `job_id` and serves `/agent/run-demo` and `/agent/jobs/{job_id}...` without an `/api` prefix. The SSE endpoint, the sessions endpoints and the ingress check do not exist yet. When the backend catches up, it will match this document. If something here must change, we change this document first.
+> **Status: draft, partly implemented.**
+> This document uses the **target** names: `runs`, `run_id`, `/api/runs`. The backend today serves the run endpoints under `/agent` without an `/api` prefix: `POST /agent/runs` and `GET /agent/runs/{run_id}/events` exist (same bodies as below); status and result are still `/agent/jobs/{job_id}...`. The sessions endpoints do not exist yet. When the backend catches up, it will match this document. If something here must change, we change this document first.
 
 ## 1. General rules
 
@@ -21,7 +21,7 @@ Every endpoint needs a Zitadel access token:
 Authorization: Bearer <JWT>
 ```
 
-The browser `EventSource` cannot send headers. See section 5 for how the SSE endpoint handles this.
+The browser `EventSource` cannot send headers, so the SSE endpoint is read with a fetch-based client (section 5).
 
 ### Errors
 
@@ -187,7 +187,9 @@ Status codes: `200`, `401`, `404`.
 
 ## 5. `GET /api/runs/{run_id}/events`: live progress (SSE)
 
-**Auth:** Bearer JWT. Owner only.
+**Auth:** Bearer JWT (`Authorization` header, like every other endpoint). Owner only.
+
+Today served at `GET /agent/runs/{run_id}/events`.
 
 A Server-Sent Events stream (`Content-Type: text/event-stream`). The server sends progress messages while the run works, then exactly one `result` or `failed` event, then closes the stream.
 
@@ -203,7 +205,7 @@ Every event has an `id:` line equal to its `seq` (a number that only goes up wit
 
 ### Reconnecting
 
-If the connection drops, `EventSource` reconnects by itself and sends the header `Last-Event-ID: <last seq it saw>`. The server then sends **only the events after that seq**. Opening the stream without `Last-Event-ID` sends all events of the run from the start. Opening it for a finished run sends the stored events and the final `result`/`failed`, then closes.
+If the connection drops, the client reconnects and sends the header `Last-Event-ID: <last seq it saw>` (`fetch-event-source` does this by itself). The server then sends **only the events after that seq**. Opening the stream without `Last-Event-ID` sends all events of the run from the start. Opening it for a finished run sends the stored events and the final `result`/`failed`, then closes.
 
 ### Wire format
 
@@ -238,46 +240,55 @@ data: {"run_id": "6f1c2a9e-3b7d-4e21-9a0f-2c8d5b1e7a44"}
 
 ```
 
-Each event ends with an empty line. The server may also send comment lines (`: ping`) every 15 seconds to keep the connection open; `EventSource` ignores them.
+Each event ends with an empty line. The server may also send comment lines (`: ping`) when nothing happened for 15 seconds, to keep the connection open; SSE clients ignore them.
 
-### Token and `EventSource`
+### Token: use a fetch-based SSE client
 
-The browser `EventSource` cannot set the `Authorization` header. Two options; the backend team will pick one before implementing:
+**Decided:** the SSE endpoint uses the normal `Authorization: Bearer <JWT>` header. There is no token in the query string (it would end up in proxy and server logs).
 
-1. Use a fetch-based SSE client such as `@microsoft/fetch-event-source`, which can send headers (preferred).
-2. Pass a short-lived token as a query parameter.
+The browser's built-in `EventSource` cannot send headers, so **do not use `EventSource`**. Use a fetch-based SSE client such as [`@microsoft/fetch-event-source`](https://www.npmjs.com/package/@microsoft/fetch-event-source). It sends headers, parses `id:` / `event:` / `data:`, ignores `: ping` comments, and sends `Last-Event-ID` when it reconnects.
 
-Until that is decided, write the frontend against a small wrapper (like below) so only one file changes.
+Keep it behind one small wrapper (like below) so only one file knows about the library.
 
 ### TypeScript usage example
 
 ```ts
+import { fetchEventSource } from "@microsoft/fetch-event-source";
 import type { ProgressEvent, ResultEvent, FailedEvent } from "@/types/api";
+
+class StopStream extends Error {}
 
 export function watchRun(
   runId: string,
+  getToken: () => string,
   handlers: {
     onProgress: (e: ProgressEvent) => void;
     onResult: (e: ResultEvent) => void;
     onFailed: (e: FailedEvent) => void;
   },
 ): () => void {
-  // EventSource sends Last-Event-ID automatically when it reconnects.
-  const source = new EventSource(`/api/runs/${runId}/events`, { withCredentials: true });
+  const controller = new AbortController();
 
-  source.addEventListener("progress", (msg) => {
-    handlers.onProgress(JSON.parse((msg as MessageEvent).data));
-  });
-  source.addEventListener("result", (msg) => {
-    handlers.onResult(JSON.parse((msg as MessageEvent).data));
-    source.close(); // then call GET /api/runs/{runId}/result
-  });
-  source.addEventListener("failed", (msg) => {
-    handlers.onFailed(JSON.parse((msg as MessageEvent).data));
-    source.close();
-  });
+  fetchEventSource(`/api/runs/${runId}/events`, {
+    headers: { Authorization: `Bearer ${getToken()}` },
+    signal: controller.signal,
+    openWhenHidden: true, // keep streaming when the tab is in the background
+    onmessage(msg) {
+      const data = JSON.parse(msg.data);
+      if (msg.event === "progress") handlers.onProgress(data);
+      if (msg.event === "result") { handlers.onResult(data); controller.abort(); } // then GET /api/runs/{runId}/result
+      if (msg.event === "failed") { handlers.onFailed(data); controller.abort(); }
+    },
+    async onopen(response) {
+      if (!response.ok) throw new StopStream(`${response.status}`); // 401/404: do not retry
+    },
+    onerror(err) {
+      if (err instanceof StopStream) throw err; // stop
+      // any other error: return nothing and the library retries with Last-Event-ID
+    },
+  }).catch(() => {});
 
-  return () => source.close(); // call on component unmount
+  return () => controller.abort(); // call on component unmount
 }
 ```
 

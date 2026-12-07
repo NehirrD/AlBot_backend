@@ -44,6 +44,7 @@ from core.rabbitmq import (
     RunRequested,
     create_broker,
 )
+from core.redis import get_redis
 from features.agent import registration
 from features.agent.facade import AgentFacade
 
@@ -80,6 +81,12 @@ async def build_dependencies() -> None:
     # Build the facade before consuming, so a configuration error stops the
     # worker at startup instead of failing (and retrying) every message.
     get_facade()
+
+
+@app.after_shutdown
+async def close_redis() -> None:
+    # The orchestrator publishes live progress to Redis (connects lazily on first publish).
+    await get_redis().aclose()
 
 
 async def process_run_requested(raw: bytes, facade: AgentFacade, worker: str) -> None:

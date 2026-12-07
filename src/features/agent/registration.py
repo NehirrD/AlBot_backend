@@ -15,12 +15,15 @@ from faststream.rabbit import RabbitBroker
 from adapters.llm.factory import create_llm_adapter
 from adapters.searxng.searxng_adapter import SearxngAdapter
 from core.rabbitmq import RunPublisher, get_broker
+from core.redis import get_redis
 from features.agent.categories.base import CategoryProfile
 from features.agent.categories.laptop import LaptopProfile
 from features.agent.facade import AgentFacade
 from features.agent.internal.gateways import ContextToolBox, FakeDataset, RealLLM
 from features.agent.internal.orchestrator import Orchestrator
+from features.agent.internal.progress_bus import RedisProgressBus
 from features.agent.internal.repository import AgentRepository
+from features.agent.internal.run_output import RunOutput
 from features.agent.internal.tool_box import ToolBox
 from features.agent.pipelines.base import Guard
 from features.agent.pipelines.egress import EgressPipeline
@@ -81,24 +84,34 @@ def build_egress_pipeline() -> EgressPipeline:
     return EgressPipeline([guard_class() for guard_class in EGRESS_GUARDS])
 
 
-def build_orchestrator(repository: AgentRepository) -> Orchestrator:
+def build_progress_bus() -> RedisProgressBus:
+    return RedisProgressBus(get_redis())
+
+
+def build_orchestrator(repository: AgentRepository, output: RunOutput | None = None) -> Orchestrator:
     context_tool_box = ContextToolBox(llm=RealLLM(create_llm_adapter()), dataset=FakeDataset())
-    return Orchestrator(build_steps(), context_tool_box, repository)
+    return Orchestrator(build_steps(), context_tool_box, repository, output)
 
 
 def build_agent_facade(broker: RabbitBroker | None = None) -> AgentFacade:
-    """Builds the facade. Nothing connects here (no DB, RabbitMQ or LLM calls).
+    """Builds the facade. Nothing connects here (no DB, RabbitMQ, Redis or LLM calls).
 
     ``broker`` is the RabbitMQ broker used to publish new runs. The API leaves it
     out and gets the shared API broker; the worker passes its own broker.
+
+    The same egress pipeline and progress bus are shared: the orchestrator uses
+    them to check and publish (worker side), the facade to stream (API side).
     """
     repository = AgentRepository()
+    egress = build_egress_pipeline()
+    progress_bus = build_progress_bus()
     return AgentFacade(
         repository=repository,
-        orchestrator=build_orchestrator(repository),
+        orchestrator=build_orchestrator(repository, RunOutput(egress, progress_bus)),
         ingress=build_ingress_pipeline(),
-        egress=build_egress_pipeline(),
+        egress=egress,
         publisher=RunPublisher(broker or get_broker()),
+        progress_bus=progress_bus,
     )
 
 

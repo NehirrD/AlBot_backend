@@ -15,8 +15,8 @@ Albot is a Turkish-speaking shopping advisor. The user describes a need. The age
 |---|---|---|
 | API | FastAPI, Uvicorn (Python 3.12) | Implemented |
 | Database | PostgreSQL 16 (SQLAlchemy async, Alembic) | Implemented |
-| Task queue | RabbitMQ 4.3+ through **FastStream** `>=0.7.9,<0.8` | Planned (compose still runs `rabbitmq:3-management`) |
-| Live progress | Redis | Planned (container exists, no code uses it) |
+| Task queue | RabbitMQ 4.3+ through **FastStream** `>=0.7.9,<0.8` | Implemented (`agent_worker`; compose runs `rabbitmq:4.3-management`) |
+| Live progress | Redis pub/sub (`redis` Python client) + SSE | Implemented (section 10, "Live progress") |
 | Authentication and roles | Zitadel (JWT, role-based) | Implemented |
 | Web search | SearXNG | Partly (`SearxngAdapter` and the `web_search` tool are implemented and tested; no step calls them yet) |
 | Scraping | Crawl4AI | Planned (`src/adapters/crawl4ai/` holds only an empty `__init__.py`) |
@@ -136,7 +136,7 @@ Runs on the user's message **in the API, before a run is queued**. It can reject
 
 Example checks: message length, banned content, plan/quota limits, remaining budget, prompt injection patterns.
 
-### EgressPipeline (worker process, planned)
+### EgressPipeline (worker process, implemented)
 
 Runs in the worker on **everything** sent to the user, **before** it is written to Redis or the database:
 
@@ -155,10 +155,10 @@ Because the checked version is what gets stored, a user who reconnects 10 minute
 **Today (implemented in part):**
 
 - `pipelines/base.py` defines `Guard`, `GuardPayload`, `GuardResult` and `Pipeline`. `Guard.check(payload)` is **async** and returns `GuardResult.ok(...)` or `GuardResult.block(reason)`. `Pipeline.run()` runs the guards in list order and stops at the first block.
-- Two guards exist: `MaxLengthGuard` (`pipelines/guards/max_length.py`, ingress, 2000 characters) and `PiiMaskingGuard` (`pipelines/guards/pii_masking.py`, egress, regex masking of e-mail addresses and Turkish phone numbers; a simple example, not a complete PII filter).
+- Three guards exist: `MaxLengthGuard` (`pipelines/guards/max_length.py`, ingress, 2000 characters), and two **placeholder** egress guards, in this order: `PiiMaskingGuard` (`pipelines/guards/pii_masking.py`, regex masking of e-mail addresses and Turkish phone numbers; not a complete PII filter) and `BannedWordsGuard` (`pipelines/guards/banned_words.py`, masks a tiny hard-coded word list).
 - The guard lists `INGRESS_GUARDS` and `EGRESS_GUARDS` are in `registration.py`.
-- **Ingress is wired:** `AgentFacade.run_demo()` runs the `IngressPipeline` before the job is created. A block raises `core.exceptions.ValidationError`, which `main.py` maps to `422`. Because there is no queue yet, this runs inside the demo request, not before a publish.
-- **Egress is built but not wired:** `build_egress_pipeline()` creates it and the facade holds it, but nothing calls it yet. Progress messages and results are stored unchecked until the SSE work wires it in.
+- **Ingress is wired:** `AgentFacade.run_demo()` runs the `IngressPipeline` before the job is created. A block raises `core.exceptions.ValidationError`, which `main.py` maps to `422`. `AgentFacade.start_run()` (`POST /agent/runs`) runs it before the run is stored and published.
+- **Egress is wired:** the orchestrator's `RunOutput` (`internal/run_output.py`) runs it on every `public_message` before the journal rows are written, and on every recommendation `reason` before the recommendations are saved. A blocked progress message is stored as `None` (not shown); a blocked reason is stored as `None`. See section 10, "Live progress".
 
 ## 6. Layers
 
@@ -224,8 +224,8 @@ src/features/agent/
 ├── steps/       base.py plan.py collect.py validate.py rank.py (research.py later)
 ├── tools/       base.py web_search.py
 ├── categories/  base.py laptop.py (furniture.py, clothing.py later)
-├── pipelines/   base.py ingress.py egress.py guards/{max_length.py, pii_masking.py}
-└── internal/    orchestrator.py fsm.py context_dossier.py repository.py tool_box.py policy.py (gateways.py, prompts.py: legacy, to be removed)
+├── pipelines/   base.py ingress.py egress.py guards/{max_length.py, pii_masking.py, banned_words.py}
+└── internal/    orchestrator.py fsm.py context_dossier.py repository.py tool_box.py policy.py run_output.py progress.py progress_bus.py (gateways.py, prompts.py: legacy, to be removed)
 src/adapters/    llm/ (LiteLLM client)  searxng/  crawl4ai/
 src/workers/     agent_worker.py (planned)
 ```
@@ -242,8 +242,9 @@ The target tree above **exists in code** (except `src/workers/` and `steps/resea
 | `steps/` | Real. `base.py` holds `BaseStep` and `StepResult`; `plan.py`, `collect.py`, `validate.py`, `rank.py`. No `research.py`. |
 | `tools/` | Real. `base.py` holds `BaseTool`, `ToolContext`, `ToolResult`; `web_search.py` holds `WebSearchTool`. Not called by any step yet. |
 | `categories/` | Real, **not wired**. `base.py` holds `CategoryProfile`, `Verdict`, `BaseRequirements`, `BaseSpecs`, `price_within_budget`; `laptop.py` holds `LaptopProfile`. Steps do not read categories yet. |
-| `pipelines/` | Real. `base.py`, `ingress.py`, `egress.py`, `guards/max_length.py`, `guards/pii_masking.py`. Ingress is wired; egress is built but **not wired** (section 5). |
+| `pipelines/` | Real. `base.py`, `ingress.py`, `egress.py`, `guards/max_length.py`, `guards/pii_masking.py`, `guards/banned_words.py`. Ingress and egress are wired (section 5). |
 | `internal/orchestrator.py`, `fsm.py`, `context_dossier.py`, `repository.py`, `session_setup.py` | Real. The engine. |
+| `internal/run_output.py`, `progress.py`, `progress_bus.py` | Real. Live progress: egress + publish, replay/live merge, Redis pub/sub (section 10). |
 | `internal/tool_box.py` | Real. Not in `ctx` yet (section 6). |
 | `internal/policy.py` | **Placeholder.** Only a docstring; budget and retry limits are not implemented. |
 | `internal/gateways.py`, `internal/prompts.py` | **Legacy.** `RealLLM`, `ContextToolBox`, `FakeDataset` and the laptop prompts. To be replaced by `LLMClient`, prompts in steps, and category profiles. |
@@ -334,6 +335,31 @@ Client  <--200 {job_id, final_step, recommendations, events}--
 ```
 
 The client waits for the whole run. If the request times out, the run is lost unless someone calls `/agent/jobs/{id}/resume`.
+
+### Live progress (implemented)
+
+Every user-facing event of a run leaves the worker through one path, in this order:
+
+```
+worker (Orchestrator._save, after each step and at the end)
+  1. EgressPipeline on each new public_message          internal/run_output.py
+  2. journal rows -> context_log (gives each event a seq), run row updated
+  3. public events -> Redis PUBLISH "run:{run_id}:events" internal/progress_bus.py
+API  GET /agent/runs/{run_id}/events  (SSE, Bearer auth, owner only else 404)
+  a. SUBSCRIBE to the run's channel (and wait for the confirmation)
+  b. read the run status; read context_log rows with seq > Last-Event-ID (replay)
+  c. send replay, then live events; drop any seq already sent      internal/progress.py
+  d. close after "result" or "failed"; ": ping" after 15 s without events
+```
+
+- **The journal is the source of truth.** Redis pub/sub keeps nothing; a client that was offline gets everything from the replay. If Redis is down, the run still finishes (publish errors are logged), and clients see the events on their next (re)connect.
+- **Subscribe before replay**, so an event is never missed; it may arrive twice (once in the replay, once live) and is dropped by seq.
+- **One shape for both paths.** `progress.to_public_event()` turns a journal row into `{"seq", "event", "data"}`. The worker publishes exactly that and the replay builds exactly that, so they cannot drift.
+- **Terminal events.** The orchestrator writes a `run_completed` or `run_failed` journal row at the end of every run. They become the SSE `result` / `failed` events. `run_failed` carries a fixed Turkish sentence, never the internal error text.
+- If the run had already finished when the client connected, the stream sends the replay and closes without waiting for Redis.
+- Event types and wire format: `api-contract.md`, section 5.
+
+**Known gaps:** a failed run that is resumed by hand (`POST /agent/jobs/{id}/resume`) keeps its old `run_failed` row, so a new SSE connection closes at that row. Progress comes per step (the orchestrator saves after each step), not within a step.
 
 ### Target (planned)
 
@@ -485,8 +511,8 @@ The tool layer has its own errors (`ToolError` and subclasses in `internal/tool_
 3. `RunState` snapshot, one-transaction checkpoint, resume from snapshot, drop `agent_steps`.
 4. Module layout (`internal/`, `registration.py`, `facade.py`). **Done.**
 5. `agent_worker` with FastStream, quorum queue, DLX, claim/lease. Replace `crawl_worker`/`llm_worker` in compose. Upgrade RabbitMQ to 4.3+.
-6. Ingress/egress pipelines with the first guards (`max_length`, `pii_masking`). **Built; ingress wired, egress still to wire.**
-7. Redis progress + SSE endpoint, `/api/runs` endpoints per `api-contract.md`.
+6. Ingress/egress pipelines with the first guards (`max_length`, `pii_masking`). **Done** (egress guards are placeholders).
+7. Redis progress + SSE endpoint (**done**, under `/agent/runs/{id}/events`), remaining `/api/runs` endpoints per `api-contract.md`.
 8. Laptop category profile, then the `web_search` tool and real COLLECT. **Profile and `web_search` built; wiring them into the steps and real COLLECT remain.**
 9. Re-plan limit, budget cap, then RESEARCH with the 8-tool-call limit.
 10. Furniture and clothing profiles.

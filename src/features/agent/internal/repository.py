@@ -7,7 +7,9 @@ from sqlalchemy.dialects.postgresql import insert  # upsert için Postgres'e öz
 from core.database import SessionLocal
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.models import ContextLog, JobStatus, Recommendation, SearchJob
+from features.auth.models import User
 from features.catalog.models import Product
+from features.chat.models import ChatSession
 
 
 class AgentRepository:
@@ -160,6 +162,28 @@ class AgentRepository:
     async def get_job(self, job_id: UUID) -> SearchJob | None:
         async with SessionLocal() as db:
             return await db.get(SearchJob, job_id)
+
+    async def job_belongs_to(self, job_id: UUID, user_sub: str) -> bool:
+        """True when the job exists and its chat session belongs to the user with this token ``sub``."""
+        async with SessionLocal() as db:
+            found = (await db.execute(
+                select(SearchJob.id)
+                .join(ChatSession, ChatSession.id == SearchJob.session_id)
+                .join(User, User.id == ChatSession.user_id)
+                .where(SearchJob.id == job_id, User.external_auth_id == user_sub)
+            )).scalar_one_or_none()
+            return found is not None
+
+    async def events_after(self, job_id: UUID, seq: int) -> list[dict]:
+        """Journal events with ``seq`` greater than the given one, oldest first (for SSE replay)."""
+        async with SessionLocal() as db:
+            rows = (await db.execute(
+                select(ContextLog)
+                .where(ContextLog.job_id == job_id, ContextLog.seq > seq)
+                .order_by(ContextLog.seq)
+            )).scalars().all()
+        return [{"seq": r.seq, "kind": r.kind, "step": r.step, "public_message": r.public_message}
+                for r in rows]
 
     async def public_events(self, job_id: UUID) -> list[ContextLog]:
         async with SessionLocal() as db:

@@ -5,7 +5,7 @@ HTTP or RabbitMQ acks: it raises errors from ``core/exceptions.py``; ``main.py``
 turns them into status codes and ``workers/agent_worker.py`` turns them into
 ack / reject decisions. Build it with ``registration.build_agent_facade()``.
 """
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -14,6 +14,7 @@ from features.agent.dtos import JobResponse, JobResultResponse, RecommendationRe
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.orchestrator import Orchestrator
+from features.agent.internal.progress import replay_then_live, to_public_event
 from features.agent.internal.repository import AgentRepository
 from features.agent.internal.session_setup import ensure_session
 from features.agent.models import ContextLog, JobStatus, SearchJob
@@ -32,6 +33,9 @@ if TYPE_CHECKING:
 # until then a run that takes longer than this could be claimed twice.
 LEASE_SECONDS = 15 * 60
 
+# A run in one of these states will not write any more events.
+FINISHED_STATUSES = {JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED}
+
 # (sub, email, session_id) -> session id. A parameter so tests can pass a fake.
 SessionSetup = Callable[[str, str | None, UUID | None], Awaitable[UUID]]
 
@@ -40,15 +44,19 @@ class AgentFacade:
     def __init__(self, repository: AgentRepository, orchestrator: Orchestrator,
                  ingress: IngressPipeline, egress: EgressPipeline,
                  publisher: "RunPublisher | None" = None,
-                 session_setup: SessionSetup = ensure_session):
+                 session_setup: SessionSetup = ensure_session,
+                 progress_bus=None):
         self.repository = repository
         self.orchestrator = orchestrator
         self.ingress = ingress
-        # Not wired yet: the SSE work will pass progress messages and the final result through it.
+        # The worker runs it on every progress message and the final result
+        # (the orchestrator's RunOutput holds the same pipeline object).
         self.egress = egress
         # Only the API process publishes. The worker's facade may leave it as None.
         self.publisher = publisher
         self.session_setup = session_setup
+        # Redis pub/sub (RedisProgressBus) used by the SSE endpoint to follow a run live.
+        self.progress_bus = progress_bus
 
     async def _check_message(self, message: str, user_sub: str) -> str:
         """Runs the ingress pipeline. Returns the (maybe cleaned) text or raises ValidationError (422)."""
@@ -135,6 +143,33 @@ class AgentFacade:
 
     async def get_job_events(self, job_id: UUID) -> list[ContextLog]:
         return await self.repository.public_events(job_id)
+
+    async def open_run_events(self, run_id: UUID, user_sub: str,
+                              last_seq: int = 0) -> AsyncIterator[dict | None]:
+        """Checks that the run belongs to the user, then returns its event stream.
+
+        The ownership check runs here, before the HTTP response starts, so the
+        client gets a normal 404 (never 403: run ids cannot be probed).
+        The returned iterator yields public events (see ``internal/progress.py``)
+        and ``None`` when idle (the router turns that into a ping).
+        """
+        if not await self.repository.job_belongs_to(run_id, user_sub):
+            raise NotFoundError("Run not found")
+        return self._run_events(run_id, last_seq)
+
+    async def _run_events(self, run_id: UUID, last_seq: int) -> AsyncIterator[dict | None]:
+        # 1. Subscribe first: from now on no live event can be missed.
+        async with self.progress_bus.subscribe(run_id) as live:
+            # 2. Read the status BEFORE the replay. If the run had already ended,
+            #    the journal holds every event, so we can stop after the replay.
+            job = await self.repository.get_job(run_id)
+            finished = job is not None and job.status in FINISHED_STATUSES
+            # 3. Replay the journal after the client's last seq.
+            rows = await self.repository.events_after(run_id, last_seq)
+            replay = [e for e in (to_public_event(r, run_id) for r in rows) if e is not None]
+            # 4. Replay, then live events; duplicates are dropped by seq.
+            async for event in replay_then_live(replay, live, last_seq, finished):
+                yield event
 
     async def resume_job(self, job_id: UUID) -> dict:
         """Rebuilds a crashed or failed job from the database and continues from its last step.
