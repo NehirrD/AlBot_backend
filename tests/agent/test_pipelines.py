@@ -1,6 +1,8 @@
 import asyncio
 
+from features.agent import registration
 from features.agent.pipelines.base import Guard, GuardPayload, GuardResult, Pipeline
+from features.agent.pipelines.guards.banned_words import WORD_MASK, BannedWordsGuard
 from features.agent.pipelines.guards.max_length import MaxLengthGuard
 from features.agent.pipelines.guards.pii_masking import EMAIL_MASK, PHONE_MASK, PiiMaskingGuard
 
@@ -82,3 +84,22 @@ def test_pii_guard_masks_other_phone_formats():
 def test_pii_guard_leaves_clean_text_unchanged():
     result = asyncio.run(PiiMaskingGuard().check(GuardPayload(text="16 GB RAM, RTX 4050")))
     assert result.passed and result.payload is None
+
+
+def test_banned_words_guard_masks_whole_words_only():
+    guard = BannedWordsGuard()
+
+    masked = asyncio.run(guard.check(GuardPayload(text="Bu SALAK bir fikir"))).payload.text
+    assert masked == f"Bu {WORD_MASK} bir fikir"
+    assert asyncio.run(guard.check(GuardPayload(text="salakca"))).payload is None  # not a whole word
+
+
+def test_egress_pipeline_runs_registered_guards_in_order():
+    pipeline = registration.build_egress_pipeline()
+    assert [g.name for g in pipeline.guards] == ["pii_masking", "banned_words"]
+
+    text = "aptal soru, bana ali@example.com adresinden yaz"
+    result = asyncio.run(pipeline.run(GuardPayload(text=text)))
+
+    assert result.passed
+    assert result.payload.text == f"{WORD_MASK} soru, bana {EMAIL_MASK} adresinden yaz"

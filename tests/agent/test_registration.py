@@ -9,6 +9,7 @@ from features.agent.categories.laptop import LaptopProfile
 from features.agent.facade import AgentFacade
 from features.agent.internal.fsm import Step
 from features.agent.pipelines.egress import EgressPipeline
+from features.agent.pipelines.guards.banned_words import BannedWordsGuard
 from features.agent.pipelines.guards.max_length import MaxLengthGuard
 from features.agent.pipelines.guards.pii_masking import PiiMaskingGuard
 from features.agent.pipelines.ingress import IngressPipeline
@@ -24,7 +25,7 @@ def test_lists_are_explicit_and_ordered():
     assert registration.TOOLS == [WebSearchTool]
     assert registration.CATEGORIES == [LaptopProfile]
     assert registration.INGRESS_GUARDS == [MaxLengthGuard]
-    assert registration.EGRESS_GUARDS == [PiiMaskingGuard]
+    assert registration.EGRESS_GUARDS == [PiiMaskingGuard, BannedWordsGuard]
 
 
 def test_builds_facade_without_network():
@@ -33,7 +34,7 @@ def test_builds_facade_without_network():
     assert isinstance(facade, AgentFacade)
     assert isinstance(facade.ingress, IngressPipeline)
     assert isinstance(facade.egress, EgressPipeline)
-    assert [type(g) for g in facade.egress.guards] == [PiiMaskingGuard]
+    assert [type(g) for g in facade.egress.guards] == [PiiMaskingGuard, BannedWordsGuard]
     assert list(facade.orchestrator.steps) == [Step.PLAN, Step.COLLECT, Step.VALIDATE, Step.RANK]
 
 

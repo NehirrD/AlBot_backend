@@ -24,6 +24,7 @@ from features.agent.internal.repository import AgentRepository
 from features.agent.internal.tool_box import ToolBox
 from features.agent.pipelines.base import Guard
 from features.agent.pipelines.egress import EgressPipeline
+from features.agent.pipelines.guards.banned_words import BannedWordsGuard
 from features.agent.pipelines.guards.max_length import MaxLengthGuard
 from features.agent.pipelines.guards.pii_masking import PiiMaskingGuard
 from features.agent.pipelines.ingress import IngressPipeline
@@ -48,7 +49,8 @@ CATEGORIES: list[type[CategoryProfile]] = [LaptopProfile]
 INGRESS_GUARDS: list[type[Guard]] = [MaxLengthGuard]
 
 # Order matters: guards run top to bottom; each one sees the previous guard's output.
-EGRESS_GUARDS: list[type[Guard]] = [PiiMaskingGuard]
+# Both guards are placeholders (simple regex / tiny word list), there to show the flow.
+EGRESS_GUARDS: list[type[Guard]] = [PiiMaskingGuard, BannedWordsGuard]
 
 
 def build_steps() -> list[BaseStep]:

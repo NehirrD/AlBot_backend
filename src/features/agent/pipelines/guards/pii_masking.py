@@ -1,6 +1,6 @@
 """Egress guard: masks e-mail addresses and Turkish phone numbers.
 
-This is a simple regex example, not a complete PII filter.
+PLACEHOLDER. This is a simple regex example, not a complete PII filter.
 """
 import re
 
