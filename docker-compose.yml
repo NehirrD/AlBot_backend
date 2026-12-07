@@ -4,6 +4,15 @@ x-backend: &backend
   env_file: .env
   environment:
     PYTHONPATH: /app/src
+    # Inside the compose network the services are reached by name, not via
+    # localhost. These override the host-oriented values a local .env may hold.
+    DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-albot}:${POSTGRES_PASSWORD:-albot_local_pw}@db:5432/${POSTGRES_DB:-albot_db}"
+    RABBITMQ_URL: "amqp://${RABBITMQ_USER:-albot}:${RABBITMQ_PASSWORD:-albot_local_pw}@rabbitmq:5672/"
+    REDIS_URL: redis://redis:6379/0
+    SEARXNG_URL: http://searxng:8080
+    LITELLM_PROXY_URL: http://litellm:4000
+    LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+    LITELLM_MODEL: ${LITELLM_MODEL:-albot-default}
   volumes:
     - ./src:/app/src
   restart: unless-stopped
