@@ -203,7 +203,7 @@ The tool side already exists separately: `internal/tool_box.py` has `ToolBox`, w
 - The code uses only two **aliases**:
   - `albot-cheap`: fast and cheap. Many small calls: understanding, extraction, validation.
   - `albot-strong`: ranking and tool use.
-- Which real model sits behind each alias, and the fallback chain, lives **only** in the LiteLLM config (`src/adapters/litellm/config.yaml`). Changing a model must not change Python code.
+- Which real model sits behind each alias, and the fallback chain, lives **only** in the LiteLLM config (`docker/litellm/config.yaml`). Changing a model must not change Python code.
 - Current recommendation for the fallback chain: **Cerebras → Groq → DeepSeek** (DeepSeek is paid, last resort).
 
 **Today:** the config has one alias, `albot-default`, pointing to an NVIDIA NIM model. The Python side picks the model from the `LITELLM_MODEL` setting. `adapters/llm/llm_adapter.py` (an OpenAI-compatible client to the proxy) is implemented and tested.
