@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from uuid import UUID
-from features.agent.fsm import Step
+from features.agent.fsm import DEFAULT_NEXT, Step
 
 @dataclass
 class ContextDossier:
@@ -9,6 +9,8 @@ class ContextDossier:
     user_query: str
     round: int = 1
     events: list[dict] = field(default_factory=list)
+    # Temporary fix: restore resume support until RunState/snapshot lands.
+    saved: int = 0  # number of events already flushed to the DB
 
     def add(self, kind: str, actor: str, step: Step | None = None,
             summary: str = "", public_message: str | None = None,
@@ -24,6 +26,16 @@ class ContextDossier:
             if e["kind"] == "step_finished" and e["step"] == step.value:
                 return e["data"]
         return None
+
+    # Temporary fix: restore resume support until RunState/snapshot lands.
+    def resume_step(self) -> Step:
+        for e in reversed(self.events):
+            if e["kind"] == "step_started" and e["step"]:
+                return Step(e["step"])  # started but never finished
+            if e["kind"] == "step_finished" and e["step"]:
+                last = Step(e["step"])
+                return DEFAULT_NEXT.get(last, last)  # terminal steps returned as is
+        return Step.PLAN
 
     #context_dossier.get(Step.PLAN)      PLAN's output
     #context_dossier.get(Step.COLLECT)   COLLECT's output
