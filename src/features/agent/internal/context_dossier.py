@@ -1,14 +1,16 @@
 from dataclasses import dataclass, field
 from uuid import UUID
-from features.agent.fsm import Step
+from features.agent.internal.fsm import DEFAULT_NEXT, Step
 
 @dataclass
-class Dossier:
+class ContextDossier:
     job_id: UUID #search_job.id
     session_id: UUID #chat_session.id
     user_query: str
     round: int = 1
     events: list[dict] = field(default_factory=list)
+    # Temporary fix: restore resume support until RunState/snapshot lands.
+    saved: int = 0  # number of events already flushed to the DB
 
     def add(self, kind: str, actor: str, step: Step | None = None,
             summary: str = "", public_message: str | None = None,
@@ -25,6 +27,16 @@ class Dossier:
                 return e["data"]
         return None
 
-    #dossier.get(Step.PLAN)      PLAN's output
-    #dossier.get(Step.COLLECT)   COLLECT's output
-    #dossier.get(Step.VALIDATE)  VALIDATE's output
+    # Temporary fix: restore resume support until RunState/snapshot lands.
+    def resume_step(self) -> Step:
+        for e in reversed(self.events):
+            if e["kind"] == "step_started" and e["step"]:
+                return Step(e["step"])  # started but never finished
+            if e["kind"] == "step_finished" and e["step"]:
+                last = Step(e["step"])
+                return DEFAULT_NEXT.get(last, last)  # terminal steps returned as is
+        return Step.PLAN
+
+    #context_dossier.get(Step.PLAN)      PLAN's output
+    #context_dossier.get(Step.COLLECT)   COLLECT's output
+    #context_dossier.get(Step.VALIDATE)  VALIDATE's output

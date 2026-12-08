@@ -4,6 +4,15 @@ x-backend: &backend
   env_file: .env
   environment:
     PYTHONPATH: /app/src
+    # Inside the compose network the services are reached by name, not via
+    # localhost. These override the host-oriented values a local .env may hold.
+    DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-albot}:${POSTGRES_PASSWORD:-albot_local_pw}@db:5432/${POSTGRES_DB:-albot_db}"
+    RABBITMQ_URL: "amqp://${RABBITMQ_USER:-albot}:${RABBITMQ_PASSWORD:-albot_local_pw}@rabbitmq:5672/"
+    REDIS_URL: redis://redis:6379/0
+    SEARXNG_URL: http://searxng:8080
+    LITELLM_PROXY_URL: http://litellm:4000
+    LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+    LITELLM_MODEL: ${LITELLM_MODEL:-albot-default}
   volumes:
     - ./src:/app/src
   restart: unless-stopped
@@ -22,9 +31,11 @@ services:
       redis:
         condition: service_healthy
 
-  crawl_worker:
+  # Consumes the agent_runs queue; one message = one whole agent run.
+  # Scale with replicas; each replica handles one run at a time (prefetch 1).
+  agent_worker:
     <<: *backend
-    command: python -m workers.crawl_worker
+    command: faststream run workers.agent_worker:app
     deploy:
       replicas: 2
     depends_on:
@@ -34,21 +45,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      searxng:
+      litellm:
         condition: service_started
-      crawl4ai:
-        condition: service_healthy
-
-  llm_worker:
-    <<: *backend
-    command: python -m workers.llm_worker
-    depends_on:
-      db:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
 
   litellm:
     image: ghcr.io/berriai/litellm:v1.108.22
@@ -72,7 +70,7 @@ services:
       DATABASE_URL: "postgresql://${LITELLM_DB_USER}:${LITELLM_DB_PASSWORD}@db:5432/${LITELLM_DB_NAME}"
 
     volumes:
-      - ./src/adapters/litellm/config.yaml:/app/config.yaml:ro
+      - ./docker/litellm/config.yaml:/app/config.yaml:ro
 
     depends_on:
       db:
@@ -104,7 +102,8 @@ services:
       retries: 5
 
   rabbitmq:
-    image: rabbitmq:3-management
+    # 4.3+: our retry design relies on reject counting as a delivery (x-delivery-limit).
+    image: rabbitmq:4.3-management
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-albot}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-albot_local_pw}

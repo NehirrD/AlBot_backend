@@ -15,10 +15,15 @@ dependencies = [
     "openai (>=2,<3)",
     "instructor (>=1.17.0,<2.0.0)",
     "pydantic (>=2.14.2,<3.0.0)",
+    "faststream[rabbit] (>=0.7.9,<0.8)",
+    "redis (>=8.2.0,<9.0.0)",
 ]
 
+[project.scripts]
+dev = "scripts:dev"
+
 [tool.poetry]
-package-mode = false
+packages = [{ include = "scripts.py", from = "src" }]
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]

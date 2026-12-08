@@ -10,6 +10,19 @@ from features.catalog.dtos import ProductResponse
 class RunRequest(BaseModel):
     query: str
 
+
+class StartRunRequest(BaseModel):
+    """Body of POST /agent/runs (see docs/api-contract.md, "start a run")."""
+    message: str
+    session_id: UUID | None = None  # None = start a new chat session
+
+
+class StartRunResponse(BaseModel):
+    """202 body of POST /agent/runs: the run is queued, not finished."""
+    run_id: UUID
+    session_id: UUID
+    status: JobStatus
+
 # Responses (users):
 
 class JobResponse(BaseModel):
@@ -64,10 +77,9 @@ class AdminAgentStepResponse(BaseModel):
     created_at: datetime
 
 
-
-# Internal models (not sent over HTTP)
-#Filters that PLAN extracts from the user's request - max price or minimum RAM
 class SearchFilters(BaseModel):
+    use_case: str = ""
+    explanation: str = ""
     keywords: list[str] = []
     min_price: JsonDecimal | None = None
     max_price: JsonDecimal | None = None
@@ -75,3 +87,9 @@ class SearchFilters(BaseModel):
     requirements: dict[str, Any] = Field(default_factory=dict)
 
 
+class JobEventResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    seq: int
+    step: str | None = None
+    public_message: str
+    created_at: datetime

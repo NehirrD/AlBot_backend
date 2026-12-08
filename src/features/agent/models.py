@@ -67,6 +67,10 @@ class SearchJob(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Claim/lease (see AgentRepository.claim_job): which worker runs this job
+    # and until when its claim is valid. Both are NULL until a worker claims the job.
+    claimed_by: Mapped[str | None] = mapped_column(String)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AgentStep(Base):

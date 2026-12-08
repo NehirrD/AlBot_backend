@@ -1,233 +1,518 @@
 # Architecture
 
-This document describes how the AlBot backend is organized and why. For setup instructions see the README. Table details live in `database.md`.
+This document describes how the Albot backend is organized and why. Table details live in `database.md`. The HTTP contract for the frontend lives in `api-contract.md`.
+
+Albot is a Turkish-speaking shopping advisor. The user describes a need. The agent turns it into measurable filters, finds products on the web, filters them with code rules, and ranks and explains the best 3.
+
+**How to read this document.** Many decisions below are agreed but not built yet. Every section says which parts exist:
+
+- **Implemented**: the code does this today on `refactor/architecture-foundation`.
+- **Planned**: agreed design. The code does not do this yet.
 
 ## 1. Tech stack
 
-| Concern | Tool |
+| Concern | Tool | Status |
+|---|---|---|
+| API | FastAPI, Uvicorn (Python 3.12) | Implemented |
+| Database | PostgreSQL 16 (SQLAlchemy async, Alembic) | Implemented |
+| Task queue | RabbitMQ 4.3+ through **FastStream** `>=0.7.9,<0.8` | Implemented (`agent_worker`; compose runs `rabbitmq:4.3-management`) |
+| Live progress | Redis pub/sub (`redis` Python client) + SSE | Implemented (section 10, "Live progress") |
+| Authentication and roles | Zitadel (JWT, role-based) | Implemented |
+| Web search | SearXNG | Partly (`SearxngAdapter` and the `web_search` tool are implemented and tested; no step calls them yet) |
+| Scraping | Crawl4AI | Planned (`src/adapters/crawl4ai/` holds only an empty `__init__.py`) |
+| LLM | LiteLLM proxy, aliases `albot-cheap` and `albot-strong` | Partly (proxy runs, but only one alias `albot-default` exists) |
+| Admin panel | Refine (separate frontend, talks to `/admin` endpoints) | Planned |
+| Dependencies and tasks | Poetry, Poe the Poet | Implemented |
+
+## 2. Vocabulary
+
+| Word | Meaning |
 |---|---|
-| API | FastAPI, Uvicorn |
-| Database | PostgreSQL (SQLAlchemy, Alembic) |
-| Task queue | RabbitMQ |
-| Cache and live progress | Redis |
-| Authentication and roles | Zitadel (JWT, role-based authorization) |
-| Web search | SearXNG |
-| Scraping | Crawl4AI |
-| LLM | NVIDIA-hosted models (final model not decided yet; cheap and strong model are chosen per step) |
-| Admin panel | Refine (separate frontend, talks to `/admin` endpoints) |
-| Dependencies and tasks | Poetry, Poe the Poet |
+| **Run** | One execution of the agent for one user message. Table `agent_runs`, class `AgentRun`, enum `RunStatus`, id `run_id`. |
+| **Step** | One stage of a run: PLAN, COLLECT, VALIDATE, RESEARCH, RANK. One file per step. |
+| **Journal** | `context_log`. Append-only rows. "The film" of a run. |
+| **Snapshot** | `agent_runs.context_snapshot`. The current state of a run. "The photo". Python class `RunState`. |
+| **Adapter** | A technical client for one external service. No prompts, no business logic. |
+| **Tool** | A capability the LLM can choose and call, e.g. `web_search`. |
+| **Guard** | One check in the ingress or egress pipeline, e.g. max length or PII masking. |
+| **Category profile** | Everything category-specific: filter schema, spec schema, prompt text, code rules. |
+| **ctx** | The object passed to every step. Today `ContextToolBox`; suggested new name `StepContext`. |
 
-## 2. Folder structure
+### Why "run" and not "search job"
+
+The record was called `SearchJob` / `search_jobs`. It is being renamed to `AgentRun` / `agent_runs`, with `RunStatus` and `run_id`.
+
+- "Search" already means something else here: SearXNG searches the web and Crawl4AI crawls search results. Three different "searches" caused confusion.
+- Agent frameworks and LLM APIs call one execution of an agent a "run". Using the same word makes docs and tutorials easier to map to our code.
+
+**Status:** the rename is in progress (teammate task). The code still says `SearchJob`, `search_jobs`, `JobStatus`, `job_id` and `/agent/jobs/...`. This document and `api-contract.md` already use the new names.
+
+## 3. Processes
+
+### Target (planned)
+
+There are exactly two process types:
+
+| Process | What it does | Replicas |
+|---|---|---|
+| `backend` (API) | Stateless FastAPI. Checks auth, runs the ingress pipeline, creates the `agent_runs` row, publishes `{run_id}`, serves results and SSE. | 1..N |
+| `agent_worker` | FastStream RabbitMQ consumer. One message = one run. Runs the orchestrator for that run. | N |
+
+- The message on the queue carries **only** `{"run_id": "<uuid>"}`. Everything else is read from PostgreSQL.
+- There are **no** separate crawl or LLM workers and **no** saga. One worker executes the whole run, step by step. This is simpler to debug and good enough for our load.
+- The current `docker-compose.yml` still lists `crawl_worker` (2 replicas) and `llm_worker`. Neither module exists in `src/`. Both will be replaced by one `agent_worker` service.
+
+### RabbitMQ rules (planned)
+
+- Library: **FastStream**, pinned `>=0.7.9,<0.8`.
+- Queue type: **quorum queue** with `x-delivery-limit` set (for example 5).
+- We declare the **dead-letter exchange and queue ourselves** in code. A message that hits the delivery limit goes there, and the run is marked `failed`.
+- On an error that should be retried, raise `RejectMessage(requeue=True)`. **Never nack.** Since RabbitMQ 4.3, `basic.nack` does not increase the delivery count, so a nacked poison message would loop forever and never reach the dead-letter queue.
+- Do **not** use FastStream's FastAPI router integration (it is deprecated). Create the broker normally and connect/close it in the FastAPI `lifespan` function. The API only publishes.
+
+### At-least-once delivery
+
+RabbitMQ may deliver the same message twice (worker crash, network drop, requeue). We accept that and design for it:
+
+1. **Claim before work.** A worker atomically claims the run before executing it:
+
+   ```sql
+   UPDATE agent_runs
+   SET status = 'running', lease_until = now() + interval '2 minutes', claimed_by = :worker_id
+   WHERE id = :run_id
+     AND (status = 'queued' OR (status = 'running' AND lease_until < now()))
+   RETURNING id;
+   ```
+
+   If no row comes back, another worker owns the run (or it is finished). The worker acks the message and does nothing. The worker renews the lease after each step. (`lease_until` and `claimed_by` are new columns; they do not exist yet.)
+
+2. **Steps are safe to run twice.** A step may crash halfway and run again. Running it again must not create duplicates or wrong totals.
+
+3. **One shared solution for idempotency.** Do not invent a fix per step. The shared rule is:
+   - every write that belongs to a step goes into the **same transaction** as that step's checkpoint (section 4), so a step is either fully saved or not saved at all;
+   - writes that must happen outside that transaction (e.g. upserting a product) use a natural unique key and `INSERT ... ON CONFLICT` (the `products` table already does this with `(source, external_id)`);
+   - journal rows are keyed by `(run_id, seq)`, which is already unique.
+
+   If a new case does not fit this rule, discuss it with the team before writing special code.
+
+### Today (implemented)
+
+`POST /agent/run-demo` runs the whole agent **inside the HTTP request**. There is no queue, no worker and no claim. `core/rabbitmq.py` is empty and FastStream is not in `pyproject.toml` yet.
+
+## 4. Journal vs snapshot
+
+Two places hold the state of a run. They have different jobs.
+
+| | Journal: `context_log` | Snapshot: `agent_runs.context_snapshot` |
+|---|---|---|
+| Picture | "The film" | "The photo" |
+| Writes | Append only. Rows are never updated. | Overwritten after every step. |
+| Holds | History, user-facing progress messages (`public_message`), admin trace, LLM call traces (`kind="llm_call"` with model, tokens, cost, latency). | Current state only: current step, filters, product **ids**, counters (replan rounds, tool calls, cost). Never product bodies, never HTML. |
+| Read by | Admin panel, SSE replay, debugging, cost reports. | The worker on resume. |
+| Python | `ContextDossier` (today) | `RunState` (planned) |
+
+Rules (planned):
+
+- **Resume reads the snapshot**, not the whole log. A worker that takes over a run loads `RunState` from `context_snapshot` and continues at `current_step`.
+- **One checkpoint = one transaction.** After a step, the new journal rows and the updated `agent_runs` row (snapshot, `current_step`, counters, lease) are written in a single database transaction. There is never a state where the log says "step finished" but the snapshot does not, or the reverse.
+- The **`agent_steps` table will be removed.** Its content (input, output, model, tokens, latency, error) is covered by `context_log` rows with `kind="llm_call"` and `kind="error"`.
+
+**Today (implemented):**
+
+- `ContextDossier` keeps an in-memory list of events. Steps read earlier results with `dossier.get(Step.X)`, which searches the event list.
+- `AgentRepository.flush_events()` and `update_job()` write in **two separate transactions**.
+- Resume (`POST /agent/jobs/{id}/resume`) **replays the whole log** (`load_dossier()` + `resume_step()`).
+- `context_snapshot` exists as a column but is **always `{}`**.
+- `agent_steps` exists as a table and `AdminAgentStepResponse` still describes it, but nothing writes to it.
+- No `llm_call` rows are written yet.
+
+## 5. Agent boundary: single entry, single exit
+
+Every user input passes one gate on the way in. Every output passes one gate on the way out.
+
+### IngressPipeline (API process, planned)
+
+Runs on the user's message **in the API, before a run is queued**. It can reject a request. A rejected request never costs worker time or LLM tokens. The API returns `422` with a reason (see `api-contract.md`).
+
+Example checks: message length, banned content, plan/quota limits, remaining budget, prompt injection patterns.
+
+### EgressPipeline (worker process, implemented)
+
+Runs in the worker on **everything** sent to the user, **before** it is written to Redis or the database:
+
+- every SSE progress message,
+- the final result (recommendation reasons, product data shown to the user).
+
+Because the checked version is what gets stored, a user who reconnects 10 minutes later from another device sees exactly the same checked data. Nothing is checked "on the way out of the HTTP response".
+
+### Guards
+
+- Each check is a **guard**: one class in one file under `pipelines/guards/`.
+- Guards run in an **explicit ordered list** in `registration.py`. Order matters (e.g. cheap length check before an expensive LLM-based check).
+- A guard either passes the text on (maybe modified, e.g. masked) or rejects it with a reason.
+- PII masking is one guard among many. It is not special.
+
+**Today (implemented in part):**
+
+- `pipelines/base.py` defines `Guard`, `GuardPayload`, `GuardResult` and `Pipeline`. `Guard.check(payload)` is **async** and returns `GuardResult.ok(...)` or `GuardResult.block(reason)`. `Pipeline.run()` runs the guards in list order and stops at the first block.
+- Three guards exist: `MaxLengthGuard` (`pipelines/guards/max_length.py`, ingress, 2000 characters), and two **placeholder** egress guards, in this order: `PiiMaskingGuard` (`pipelines/guards/pii_masking.py`, regex masking of e-mail addresses and Turkish phone numbers; not a complete PII filter) and `BannedWordsGuard` (`pipelines/guards/banned_words.py`, masks a tiny hard-coded word list).
+- The guard lists `INGRESS_GUARDS` and `EGRESS_GUARDS` are in `registration.py`.
+- **Ingress is wired:** `AgentFacade.run_demo()` runs the `IngressPipeline` before the job is created. A block raises `core.exceptions.ValidationError`, which `main.py` maps to `422`. `AgentFacade.start_run()` (`POST /agent/runs`) runs it before the run is stored and published.
+- **Egress is wired:** the orchestrator's `RunOutput` (`internal/run_output.py`) runs it on every `public_message` before the journal rows are written, and on every recommendation `reason` before the recommendations are saved. A blocked progress message is stored as `None` (not shown); a blocked reason is stored as `None`. See section 10, "Live progress".
+
+## 6. Layers
+
+```mermaid
+flowchart LR
+    Step["Step<br/>(plan, rank, ...)<br/>owns prompts"] --> LLM["LLMClient<br/>ask_json / ask_text"]
+    Step --> TB["ToolBox"]
+    TB --> Tool["Tool<br/>(web_search, ...)<br/>name + description + args schema"]
+    Tool --> AD["Adapter<br/>(searxng, crawl4ai)"]
+    LLM --> LAD["Adapter<br/>(llm: LiteLLM client)"]
+    AD --> EXT1["SearXNG / Crawl4AI"]
+    LAD --> EXT2["LiteLLM proxy<br/>→ model providers"]
+    Step --> CAT["Category profile<br/>(laptop, ...)"]
+```
+
+| Layer | Job | Knows about | Location |
+|---|---|---|---|
+| **Step** | One stage of the run. Owns its prompt. Reads and writes `RunState`. | `ctx`, category profile | `features/agent/steps/` |
+| **LLMClient** | Generic LLM access: `ask_json(...)`, `ask_text(...)`, model alias, retry, `llm_call` journal row. No prompts. | LLM adapter | `features/agent/internal/` (planned) |
+| **Tool** | A capability the LLM chooses and calls. Has a `name`, an LLM-facing `description` and an `args` schema. Composes adapters. | Adapters | `features/agent/tools/` |
+| **Adapter** | Technical client for one external service. No prompts, no business logic. Swapping a provider changes one adapter. | HTTP / SDK | `src/adapters/` |
+
+Tools: `web_search` first. Later `search_reviews`, `youtube_transcript`.
+
+### What is being removed
+
+The old step-specific **gateway** puts prompts inside the LLM layer: `LLMGateway.plan()` and `LLMGateway.rank()` (class `RealLLM` in `features/agent/internal/gateways.py`, prompts in `internal/prompts.py`). Every new step would need a new gateway method. It is replaced by:
+
+- a generic `LLMClient` with `ask_json` / `ask_text`,
+- prompts that live in the step files,
+- category-specific prompt parts that live in category profiles.
+
+### ctx
+
+`ctx` is the object every step receives. It gives the step the LLM client, the tool box and the repository it may use. Today it is `ContextToolBox` (defined in `internal/gateways.py`) with two fields: `llm` (the gateway) and `dataset` (`FakeDataset`, six hard-coded laptops). The suggested new name is `StepContext`; the teammate doing the refactor makes the final choice.
+
+The tool side already exists separately: `internal/tool_box.py` has `ToolBox`, which looks up a tool by name, validates the LLM's arguments against the tool's `Args` model, and runs it with a timeout (default 20 s). It raises `UnknownToolError`, `InvalidToolArgsError` or `ToolTimeoutError`. `build_tool_box()` in `registration.py` creates it, but it is **not in `ctx` yet** and no step calls a tool. Tools reach adapters only through `ToolContext` (today one field: `searxng`).
+
+## 7. LLM
+
+- All LLM calls go through the **LiteLLM proxy** (container `litellm`, port 4000). The code never talks to a model provider directly.
+- The code uses only two **aliases**:
+  - `albot-cheap`: fast and cheap. Many small calls: understanding, extraction, validation.
+  - `albot-strong`: ranking and tool use.
+- Which real model sits behind each alias, and the fallback chain, lives **only** in the LiteLLM config (`docker/litellm/config.yaml`). Changing a model must not change Python code.
+- Current recommendation for the fallback chain: **Cerebras → Groq → DeepSeek** (DeepSeek is paid, last resort).
+
+**Today:** the config has one alias, `albot-default`, pointing to an NVIDIA NIM model. The Python side picks the model from the `LITELLM_MODEL` setting. `adapters/llm/llm_adapter.py` (an OpenAI-compatible client to the proxy) is implemented and tested.
+
+## 8. Module layout
+
+### Principle
+
+- **Extension folders** are where you add things: `steps/`, `tools/`, `categories/`, `pipelines/guards/`. Adding a new one means **one new file plus one line** in an explicit ordered list in `registration.py`. There is **no auto-discovery** (no scanning folders, no decorators that register themselves). You can read `registration.py` and see everything that runs, in order.
+- **`internal/`** is the engine: orchestrator, FSM, dossier/state, repository, tool box, policy. Feature code outside `agent` never imports from `internal/`.
+- **A small public root**: `registration.py`, `facade.py` (what other features may call), `router.py`, `dtos.py`, `models.py`.
+
+### Target tree
 
 ```
-src/
-├── __init__.py
-├── main.py                  # Creates the FastAPI app, registers routers and exception handlers
-│
-├── core/                    # Infrastructure only, no business logic
-│   ├── config.py            # Loads and validates settings from .env
-│   ├── database.py          # Async engine and get_db dependency
-│   ├── dtos.py              # Shared DTO types (e.g. JsonDecimal)
-│   ├── rabbitmq.py          # Connection, publish and consume helpers
-│   ├── events.py            # DomainEvent base class and event dispatcher
-│   ├── exceptions.py        # NotFoundError, ForbiddenError, ValidationError
-│   └── logging.py           # Logging setup (log lines carry the job id)
-│
-├── features/
-│   ├── auth/                # Zitadel token verification and role checks
-│   │   ├── zitadel.py       # Verifies JWTs against Zitadel's public keys
-│   │   ├── dependencies.py  # get_current_user, require_role
-│   │   └── dtos.py, models.py
-│   │
-│   ├── agent/               # The brain: runs one search job as a state machine
-│   │   ├── fsm.py           # Step enum, allowed-transitions table, default order
-│   │   ├── dossier.py       # In-memory journal of one job (mirrors context_log rows)
-│   │   ├── gateways.py      # Context (ctx) with the gateways + fake LLM / dataset
-│   │   ├── orchestrator.py  # The loop that runs steps (the only place with a loop)
-│   │   ├── steps/           # One step = one file
-│   │   │   ├── base.py      # BaseStep (abstract) and StepResult
-│   │   │   ├── plan.py      # Understand the query, extract filters
-│   │   │   ├── collect.py   # Gather candidate products
-│   │   │   ├── validate.py  # Rule filter (plain code)
-│   │   │   └── rank.py      # Pick the best 3 and explain
-│   │   ├── policy.py        # Budget and retry rules (planned)
-│   │   ├── llm.py           # Real LLM client: cheap / strong model, retry, token log (planned)
-│   │   ├── prompts.py       # Prompt templates (planned)
-│   │   ├── repository.py    # Database access (planned)
-│   │   ├── models.py        # search_jobs, context_log, agent_steps, recommendations
-│   │   ├── dtos.py          # API schemas and SearchFilters
-│   │   └── router.py        # HTTP endpoints (currently the demo endpoint only)
-│   │
-│   ├── search/              # Search infrastructure and stored results
-│   │   ├── clients/
-│   │   │   ├── searxng.py   # SearXNG client
-│   │   │   └── crawl4ai.py  # Crawl4AI client
-│   │   └── router.py, dtos.py, models.py, domain.py,
-│   │       events.py, event_handlers.py, repository.py
-│   │
-│   ├── chat/                # Chat sessions, messages, progress channel
-│   │   ├── sse.py           # Streams progress to the client (Server-Sent Events)
-│   │   └── router.py, dtos.py, models.py, domain.py,
-│   │       event_handlers.py, repository.py
-│   │
-│   ├── catalog/             # Products, categories, favorites
-│   └── admin/               # API for the Refine admin panel
-│
-└── workers/                 # Separate processes that consume queue messages
-    ├── crawl_worker.py
-    └── llm_worker.py
+src/features/agent/
+├── __init__.py  registration.py  facade.py  router.py  dtos.py  models.py
+├── steps/       base.py plan.py collect.py validate.py rank.py (research.py later)
+├── tools/       base.py web_search.py
+├── categories/  base.py laptop.py (furniture.py, clothing.py later)
+├── pipelines/   base.py ingress.py egress.py guards/{max_length.py, pii_masking.py, banned_words.py}
+└── internal/    orchestrator.py fsm.py context_dossier.py repository.py tool_box.py policy.py run_output.py progress.py progress_bus.py (gateways.py, prompts.py: legacy, to be removed)
+src/adapters/    llm/ (LiteLLM client)  searxng/  crawl4ai/
+src/workers/     agent_worker.py (planned)
 ```
 
-Outside `src/`:
+### Today
 
-```
-docker/searxng/settings.yml  # SearXNG settings (enables JSON output)
-migrations/                  # Alembic migrations
-scripts/                     # Runs the agent in the terminal with fake data - temporary
-tests/                       # Mirrors the feature layout (tests/agent/mocks.py, 
-docs/                        # Project documentation
-```
+The target tree above **exists in code** (except `src/workers/` and `steps/research.py`). What each part does today:
 
-### Feature summary
-
-| Feature | Responsibility |
+| Path | State |
 |---|---|
-| `auth` | Verifies Zitadel tokens, exposes the current user and role checks. Also stores the local `users` table. |
-| `agent` | Owns the lifecycle of one search job: state machine, steps, LLM calls, budget, journal. |
-| `search` | SearXNG and Crawl4AI clients, search queries and crawled pages. |
-| `chat` | Chat sessions and messages (including the summary used for follow-ups) and the progress channel to the client. |
-| `catalog` | Stores scraped products, categories and user favorites. |
-| `admin` | Admin-only read and management endpoints for the Refine panel. |
+| `registration.py` | Real. Composition root. Holds the explicit lists `STEPS`, `TOOLS`, `CATEGORIES`, `INGRESS_GUARDS`, `EGRESS_GUARDS`. |
+| `facade.py` | Real. `AgentFacade` is the only thing `router.py` calls. `start_run()` raises `NotImplementedError` until the queue exists; `run_demo()` is the working path. |
+| `router.py` | Real and thin. Gets the facade through `Depends(get_agent_facade)`. Still under `/agent/...` with `job_id`. |
+| `steps/` | Real. `base.py` holds `BaseStep` and `StepResult`; `plan.py`, `collect.py`, `validate.py`, `rank.py`. No `research.py`. |
+| `tools/` | Real. `base.py` holds `BaseTool`, `ToolContext`, `ToolResult`; `web_search.py` holds `WebSearchTool`. Not called by any step yet. |
+| `categories/` | Real, **not wired**. `base.py` holds `CategoryProfile`, `Verdict`, `BaseRequirements`, `BaseSpecs`, `price_within_budget`; `laptop.py` holds `LaptopProfile`. Steps do not read categories yet. |
+| `pipelines/` | Real. `base.py`, `ingress.py`, `egress.py`, `guards/max_length.py`, `guards/pii_masking.py`, `guards/banned_words.py`. Ingress and egress are wired (section 5). |
+| `internal/orchestrator.py`, `fsm.py`, `context_dossier.py`, `repository.py`, `session_setup.py` | Real. The engine. |
+| `internal/run_output.py`, `progress.py`, `progress_bus.py` | Real. Live progress: egress + publish, replay/live merge, Redis pub/sub (section 10). |
+| `internal/tool_box.py` | Real. Not in `ctx` yet (section 6). |
+| `internal/policy.py` | **Placeholder.** Only a docstring; budget and retry limits are not implemented. |
+| `internal/gateways.py`, `internal/prompts.py` | **Legacy.** `RealLLM`, `ContextToolBox`, `FakeDataset` and the laptop prompts. To be replaced by `LLMClient`, prompts in steps, and category profiles. |
+| `src/adapters/searxng/searxng_adapter.py` | Real. `SearxngAdapter.search(query, limit)` returns `SearchHit` models and raises `SearxngError`. |
+| `src/adapters/crawl4ai/` | Empty package. |
+| `src/workers/` | Does not exist. |
 
-## 3. Layering rules
+The old flat files, `core/agent/base.py`, the empty `llm.py` and `features/search/clients/` are gone. `features/search/` now holds only `dtos.py` and `models.py`.
 
-Inside a feature, files depend on each other in one direction only:
- 
+How `registration.py` works:
+
+- The lists hold **classes**, not instances. Nothing is created at import time.
+- `build_*` functions create the instances: `build_steps()`, `build_tool_context()`, `build_tool_box()`, `build_ingress_pipeline()`, `build_egress_pipeline()`, `build_orchestrator(repository)`, `build_agent_facade()`. `get_category(slug)` returns a profile class by slug.
+- `get_agent_facade()` is cached and is the FastAPI dependency.
+- There is **no auto-discovery**: a class that is not in a list does not run.
+- The order of `STEPS` is for readers only; the FSM in `internal/fsm.py` decides the real order. The order of `TOOLS` is the order offered to the LLM. The order of the guard lists is the order they run in.
+
+### How to add a step / tool / category / guard
+
+Each base file also explains this in its docstring.
+
+**A step** (`steps/base.py`)
+
+1. Add a member to `Step` in `internal/fsm.py` and its allowed transitions to `TRANSITIONS` (and `DEFAULT_NEXT` if it has a default next step).
+2. Create `steps/<name>.py` with a class that subclasses `BaseStep`, sets `name = Step.<NAME>` and implements `async def run(self, context_dossier, context_tool_box) -> StepResult`.
+3. Reach the outside world only through `context_tool_box`. Keep `data` small and make the step safe to run twice.
+4. Add the class to `STEPS` in `registration.py` and add a test under `tests/agent/`.
+
+**A tool** (`tools/base.py`)
+
+1. If it needs a new external service, add an adapter under `src/adapters/`, a field on `ToolContext` in `tools/base.py`, and fill it in `build_tool_context()` in `registration.py`.
+2. Create `tools/<name>.py` with a `BaseTool` subclass: a unique snake_case `name`, an LLM-facing `description`, an inner pydantic `Args` model, and `async def run(self, args, ctx) -> ToolResult`.
+3. Do not validate arguments or handle timeouts yourself; `internal/tool_box.py` does that.
+4. Add the class to `TOOLS` in `registration.py` (order = order offered to the LLM) and add a test (see `tests/agent/test_tool_box.py`).
+
+**A category** (`categories/base.py`)
+
+1. Create `categories/<slug>.py` with a `Requirements` model (subclass of `BaseRequirements`) and a `Specs` model (subclass of `BaseSpecs`; `None` = not found).
+2. Write rules as plain functions `(requirements, specs) -> Verdict`, returning `UNKNOWN` when a spec is missing. Reuse `price_within_budget`.
+3. Create a `CategoryProfile` subclass that sets `slug`, `display_name`, `description`, `Requirements`, `Specs`, `plan_guidance`, `rank_guidance` and the ordered `rules` list (see `categories/laptop.py`).
+4. Add the class to `CATEGORIES` in `registration.py` and add a test (see `tests/agent/test_categories.py`). Note: steps do not read categories yet.
+
+**A guard** (`pipelines/base.py`)
+
+1. Create `pipelines/guards/<name>.py` with a `Guard` subclass that sets `name`.
+2. Implement `async def check(self, payload: GuardPayload) -> GuardResult`.
+3. Return `GuardResult.ok()` to pass unchanged, `GuardResult.ok(GuardPayload(...))` to pass a changed payload, or `GuardResult.block(reason)` to stop.
+4. Add the class to `INGRESS_GUARDS` or `EGRESS_GUARDS` in `registration.py` at the position it should run, and add a test (see `tests/agent/test_pipelines.py`).
+
+### Other features
+
+| Feature | Responsibility | Status |
+|---|---|---|
+| `auth` | Verifies Zitadel tokens, exposes the current user and role checks. Owns the `users` table. | Implemented |
+| `agent` | Owns the lifecycle of one run: FSM, steps, tools, categories, pipelines, journal. | Partly |
+| `chat` | Chat sessions and messages. | Models only; router and SSE are empty stubs |
+| `catalog` | Products, categories, favorites. | Models, partial repository |
+| `search` | Search tables (`dtos.py`, `models.py`). The old clients are gone; SearXNG now lives in `src/adapters/searxng/`. | Being folded into `adapters/` and `agent` |
+| `admin` | Endpoints for the Refine panel. | Stub |
+
+## 9. Category profiles (planned)
+
+Each product category has one profile file in `categories/`. Three categories are planned: **laptop** (first), **furniture**, and **one clothing category**.
+
+A profile defines:
+
+1. **`Requirements` schema**: the measurable filters PLAN must produce. For a laptop: `max_price`, `min_ram_gb`, `gpu`, `min_vram_gb`, ...
+2. **`Specs` schema**: the specs we extract for each product. For a laptop: `ram_gb`, `gpu`, `vram_gb`, `cpu`, `screen_inch`, ...
+3. **Prompt guidance text**: the category-specific part of the PLAN and RANK prompts.
+4. **Ordered code rules**: each rule takes the requirements and one product's specs and returns `PASS`, `FAIL` or `UNKNOWN`.
+   - `UNKNOWN` means the spec is missing for that product. Later this triggers the RESEARCH step to find the missing value.
+
+Example of logic that belongs in a profile and nowhere else: the furniture profile converts the user's height into a suitable desk-height range.
+
+**Today:** the profile machinery exists but is **not wired**. `categories/base.py` defines `CategoryProfile`, `Verdict` (`PASS`/`FAIL`/`UNKNOWN`), `BaseRequirements` (`min_price`, `max_price`), `BaseSpecs` (`price`) and the shared rule `price_within_budget`. `CategoryProfile.check()` combines the rules: any FAIL gives FAIL, otherwise any UNKNOWN gives UNKNOWN, otherwise PASS. `categories/laptop.py` defines `LaptopProfile` with laptop requirements, specs and rules, and it is listed in `CATEGORIES`. But the steps still use their own logic: laptop rules are hard-coded in `steps/validate.py` (price, RAM, dedicated GPU), the laptop prompts are in `internal/prompts.py`, and `SearchFilters` in `dtos.py` has a free-form `requirements: dict`. In the running code a missing spec is still treated as FAIL, not UNKNOWN.
+
+## 10. Request flow
+
+### Today (implemented)
+
 ```
-router.py  ->  service.py  ->  domain.py
-                   |
-                   +-> repository.py   (database)
-                   +-> clients/*.py    (external services)
-```
- 
-- `domain.py` imports no framework (no FastAPI, SQLAlchemy or httpx). It contains plain Python rules.
-- `service.py` does not know HTTP. It raises exceptions from `core/exceptions.py`; `main.py` turns them into 404, 403 or 422 responses.
-- `router.py` stays thin. It checks permissions, calls the service and returns the result.
-- External tools live behind small client files. Replacing Crawl4AI or the LLM provider should change one file, not the whole feature.
-- `service.py` is created only when a feature needs it. Today `agent` has none: its demo router calls the orchestrator directly. The job-creating service arrives with the queue (see section 4).
-
-### Features do not import each other's internals
-
-Features communicate in two ways only:
- 
-1. **Domain events** through `core/events.py`. Example: when a job finishes, an event handler in `chat` adds the assistant message to the session.
-2. **Injected dependencies.** `agent` may use other features' services (search clients, catalog, chat), but they are passed in through the context gateways (section 5). Other features never import `agent`; this prevents circular dependencies.
-
-## 4. Request flow
-
-<img width="1600" height="626" alt="agent-components" src="https://github.com/user-attachments/assets/b42785b3-9128-492a-8f6b-22c5397e59ba" />
-
-Planned flow for one user message:
-
-```
-1. Client sends a message        -> chat router (JWT checked by auth)
-2. agent service creates a job   -> saves search_jobs row, publishes {search_id} to RabbitMQ
-3. Worker takes the message      -> loads the job from PostgreSQL
-4. Orchestrator runs the steps   -> PLAN -> COLLECT -> VALIDATE -> RANK
-5. After every step              -> journal rows written to context_log, progress event to Redis
-6. Redis pub/sub                 -> progress streamed to the client (SSE)
-7. Job completed                 -> event handler in chat adds the assistant message
+Client  --POST /agent/run-demo {query}-->  FastAPI (JWT checked)
+        AgentFacade.run_demo: IngressPipeline (block -> 422)
+        ensure demo chat session, create search_jobs row
+        Orchestrator runs PLAN -> COLLECT (FakeDataset) -> VALIDATE -> RANK  (inside the request)
+        recommendations saved
+Client  <--200 {job_id, final_step, recommendations, events}--
 ```
 
-The message on the queue only carries the job id. The job's real state always lives in PostgreSQL, so queue messages can be repeated or lost without corrupting anything.
+The client waits for the whole run. If the request times out, the run is lost unless someone calls `/agent/jobs/{id}/resume`.
 
-## 5. Agent design
+### Live progress (implemented)
 
-The agent is a **finite state machine (FSM)** run by an **orchestrator**. Four ideas fit together:
- 
-- **FSM (`fsm.py`)**: which steps exist and which transitions are allowed.
-- **Orchestrator (`orchestrator.py`)**: the loop that runs the current step and moves to the next one.
-- **Dossier (`dossier.py`)**: the journal of one job. Steps read earlier results from it; the orchestrator writes to it.
-- **Context management**: what each step (and each LLM call) is allowed to see.
+Every user-facing event of a run leaves the worker through one path, in this order:
 
-### Steps and transitions
+```
+worker (Orchestrator._save, after each step and at the end)
+  1. EgressPipeline on each new public_message          internal/run_output.py
+  2. journal rows -> context_log (gives each event a seq), run row updated
+  3. public events -> Redis PUBLISH "run:{run_id}:events" internal/progress_bus.py
+API  GET /agent/runs/{run_id}/events  (SSE, Bearer auth, owner only else 404)
+  a. SUBSCRIBE to the run's channel (and wait for the confirmation)
+  b. read the run status; read context_log rows with seq > Last-Event-ID (replay)
+  c. send replay, then live events; drop any seq already sent      internal/progress.py
+  d. close after "result" or "failed"; ": ping" after 15 s without events
+```
+
+- **The journal is the source of truth.** Redis pub/sub keeps nothing; a client that was offline gets everything from the replay. If Redis is down, the run still finishes (publish errors are logged), and clients see the events on their next (re)connect.
+- **Subscribe before replay**, so an event is never missed; it may arrive twice (once in the replay, once live) and is dropped by seq.
+- **One shape for both paths.** `progress.to_public_event()` turns a journal row into `{"seq", "event", "data"}`. The worker publishes exactly that and the replay builds exactly that, so they cannot drift.
+- **Terminal events.** The orchestrator writes a `run_completed` or `run_failed` journal row at the end of every run. They become the SSE `result` / `failed` events. `run_failed` carries a fixed Turkish sentence, never the internal error text.
+- If the run had already finished when the client connected, the stream sends the replay and closes without waiting for Redis.
+- Event types and wire format: `api-contract.md`, section 5.
+
+**Known gaps:** a failed run that is resumed by hand (`POST /agent/jobs/{id}/resume`) keeps its old `run_failed` row, so a new SSE connection closes at that row. Progress comes per step (the orchestrator saves after each step), not within a step.
+
+### Target (planned)
+
+```mermaid
+sequenceDiagram
+    participant C as Client (Vue)
+    participant A as API (FastAPI)
+    participant P as PostgreSQL
+    participant Q as RabbitMQ
+    participant W as agent_worker
+    participant R as Redis
+
+    C->>A: POST /api/runs {message, session_id}
+    A->>A: IngressPipeline (may reject with 422)
+    A->>P: insert agent_runs (status=queued)
+    A->>Q: publish {run_id}
+    A-->>C: 202 {run_id, session_id, status: queued}
+    C->>A: GET /api/runs/{run_id}/events (SSE)
+    Q->>W: deliver {run_id}
+    W->>P: claim run (UPDATE ... RETURNING)
+    loop each step
+        W->>W: run step (LLMClient, tools)
+        W->>W: EgressPipeline on public text
+        W->>P: checkpoint: journal rows + run row (1 transaction)
+        W->>R: publish progress event
+        R-->>A: progress
+        A-->>C: SSE progress
+    end
+    W->>P: save recommendations, status=completed
+    W->>R: publish result
+    A-->>C: SSE result {run_id}
+    C->>A: GET /api/runs/{run_id}/result
+```
+
+The result is stored in PostgreSQL, so the client can fetch it again at any time, from any device.
+
+## 11. Steps and transitions
+
+The agent is a **finite state machine (FSM)** run by an **orchestrator**.
+
+- **FSM (`fsm.py`)**: which steps exist and which transitions are allowed. Implemented.
+- **Orchestrator (`orchestrator.py`)**: the only loop. Runs the current step, journals it, picks the next step. Implemented.
+- Steps never call each other. Only the orchestrator calls them.
 
 ```
 PLAN     -> COLLECT
-COLLECT  -> VALIDATE | FAILED
+COLLECT  -> VALIDATE
 VALIDATE -> RANK | PLAN | RESEARCH
 RESEARCH -> VALIDATE
 RANK     -> DONE
 any step -> FAILED   (on permanent error)
 ```
 
-- `VALIDATE -> PLAN`: wrong search or too few good products, re-plan (at most 2 rounds).
-- `VALIDATE -> RESEARCH`: evidence is missing, a small agent loop reads forums, reviews or video transcripts (later phase, at most 8 tool calls).
-- When the budget runs out, the orchestrator jumps to `RANK` and finishes with what it has.
+- `VALIDATE -> PLAN`: too few products passed. Re-plan, **at most 2 rounds**.
+- `VALIDATE -> RESEARCH`: evidence is missing (rules returned UNKNOWN). A small tool loop reads reviews, forums or video transcripts, **at most 8 tool calls**.
+- **Budget cap**: when the run's cost passes the cap, the orchestrator jumps to `RANK` and finishes with what it has.
 
-The transition table lives in code (`fsm.py`). A step may return `next=Step.X` to choose the next step; if it returns nothing, `DEFAULT_NEXT` is used. A transition that is not in the table raises an error.
+A step may return `next=Step.X`. If it returns nothing, `DEFAULT_NEXT` is used. A transition that is not in the table raises an error.
 
-### The orchestrator loop
+For each step the orchestrator: writes `step_started`, runs the step, writes `step_finished` (summary, public message, data), picks and checks the next step, saves.
 
-For every step the orchestrator, in this order:
- 
-1. writes a `step_started` event,
-2. runs the step,
-3. writes a `step_finished` event with the step's summary, public message and data,
-4. picks the next step (`result.next` or `DEFAULT_NEXT`) and checks that the transition is allowed.
+**Status:**
 
-If a worker crashes, another worker takes the job from the queue, reads `current_step` and continues from there. Steps must therefore be safe to run twice.
+| Part | Status |
+|---|---|
+| PLAN, COLLECT, VALIDATE, RANK and the linear path | Implemented (COLLECT uses fake data) |
+| `VALIDATE -> PLAN` transition allowed in the table | Implemented, but no step returns it |
+| Re-plan limit (2 rounds) | Planned |
+| `RESEARCH` step, `Step.RESEARCH`, tool-call limit (8) | Planned (`Step.RESEARCH` is not in the enum; `steps/research.py` does not exist; `ToolBox` and `web_search` are ready for it) |
+| Budget cap and jump to RANK | Planned (`internal/policy.py` is a placeholder with only a docstring) |
 
-### Steps and gateways
+## 12. What the LLM sees
 
-- Steps never call each other; only the orchestrator calls them.
-- A step reaches the outside world only through **context gateways** (`ctx.llm`, `ctx.search`, `ctx.crawler`, `ctx.store`, `ctx.cache`, `ctx.events`). In tests a fake gateway is plugged in, so no real LLM or internet is needed.
-  
+The LLM has no memory. It only sees what we send. Too much input lowers quality.
 
-### Context management (what the LLM sees)
+1. **Never send raw HTML.** Raw pages go to `crawled_pages`. The LLM sees each product in a short form (`id, title, price, ram_gb, gpu, ...`).
+2. **Code first, LLM second.** Price and spec thresholds are filtered by category rules. The LLM only sees the survivors.
+3. **Each step has its own small context.** PLAN sees the user request (and chat summary). RANK sees the filtered candidates and the requirements.
+4. **Right model for the job.** `albot-cheap` for many small calls, `albot-strong` for ranking and tool use.
+5. **Long chats are summarized.** `chat_sessions.summary` plus the latest messages, not the whole history.
+6. **Cross-check output.** Prices and specs written by the LLM are compared with stored data before the user sees them. (RANK already ignores product ids the LLM invents.)
 
-The LLM has no memory; it only sees what we send. Answer quality depends mostly on that input, and too much input also lowers quality.
-
-1. **Never send raw HTML to the LLM.** Raw pages are stored in `crawled_pages`; the snapshot only holds their ids. A parser reduces each product to a short form (`id, title, price, ram, gpu, ...`).
-2. **Code first, LLM second.** Price, stock, category and spec thresholds are filtered with plain code. The LLM only sees the remaining candidates.
-3. **Each step has its own small context.** `PLAN` sees only the user request; `RANK` sees only the filtered candidates and the criteria, not the whole chat.
-4. **The right model for the right job.** Cheap model for understanding, extraction and validation; strong model for ranking and reasoning (one call).
-5. **Long chats are summarized.** `chat_sessions.summary` plus the latest messages are sent instead of the whole history.
-6. **Cross-check the output.** Prices and specs written by the LLM are compared with the stored data before the user sees them.
-7. **The snapshot stays small.** Only references, filters and counters are kept in `context_snapshot`.
-
-### Where the LLM decides
- 
-An agent is a system where the model decides what happens next. In this design the decision points are the `StepResult.next` value and the step logic itself (for example: "10 products wanted, 2 found, go back to PLAN"). For now those decisions are plain `if/else` code. When the LLM is connected, the same points call `ctx.llm` instead, and only the gateway implementation and the step bodies change.
-
-## 6. Authentication and authorization
+## 13. Authentication and authorization
 
 - Zitadel handles registration, login and role assignment. The backend never sees passwords.
-- The client sends `Authorization: Bearer <JWT>`; `auth/zitadel.py` verifies the token and `auth/dependencies.py` extracts the user and roles.
-- Roles come from the token, not from a local table, so there is no second copy to keep in sync.
+- The client sends `Authorization: Bearer <JWT>`. `auth/zitadel.py` verifies the token; `auth/dependencies.py` gives `get_current_user` and `require_role(...)`.
+- Roles come from the token, not from a local table.
 - Two roles: `user` (search and chat) and `admin` (everything, including `/admin`).
-- Authorization is always enforced in the backend with `require_role(...)`, regardless of what the admin panel hides.
-- The `admin` endpoints support pagination, sorting and filtering (what Refine's data provider expects) and return the total count in the `X-Total-Count` header. Admin actions are written to `admin_audit_log`.
+- Authorization is always enforced in the backend, regardless of what the admin panel hides.
+- **Ownership:** a user may only read their own runs and sessions. For someone else's resource the API returns `404`, not `403`, so ids cannot be probed. **Today the `/agent/jobs/...` endpoints do not check ownership.**
+- `admin` endpoints support pagination, sorting and filtering for Refine and return the total in `X-Total-Count`. Admin actions go to `admin_audit_log`.
 
-## 7. Errors
+## 14. Layering rules
 
-Services raise framework-independent errors from `core/exceptions.py`. `main.py` maps them to HTTP responses in one place. The orchestrator catches the same errors and decides what to do (retry, re-plan or mark the job as `failed`).
+Inside a feature, dependencies go in one direction only:
 
-## 8. Conventions
+```
+router.py  ->  facade.py / service  ->  domain logic
+                     |
+                     +-> repository.py   (database)
+                     +-> src/adapters/   (external services)
+```
 
-- Import from the package root: `from core.config import settings`, `from features.agent.service import AgentService`.
-- Every directory under `src/` and `tests` contains an `__init__.py`.
+- Domain logic imports no framework (no FastAPI, SQLAlchemy or httpx).
+- Services and steps do not know HTTP. They raise errors from `core/exceptions.py`; `main.py` maps them to 401/403/404/409/422 in one place.
+- `router.py` stays thin: check permissions, call the facade, return the result.
+- External services live behind adapters. Replacing Crawl4AI or an LLM provider changes one adapter or the LiteLLM config, not the feature.
+
+### Features do not import each other's internals
+
+1. **Domain events** through `core/events.py`. Example: when a run finishes, a handler in `chat` adds the assistant message.
+2. **Facades.** A feature exposes what others may call in `facade.py`. Nobody imports another feature's `internal/`. Other features never import `agent`; `agent` reaches them through `ctx`. This prevents circular imports.
+
+## 15. Errors
+
+Services raise framework-independent errors from `core/exceptions.py`. `main.py` maps them to HTTP responses in one place.
+
+**Today (implemented):**
+
+| Error | HTTP | Raised by |
+|---|---|---|
+| `UnauthorizedError` | 401 | `auth` (token missing or invalid) |
+| `ForbiddenError` | 403 | `auth` (role insufficient) |
+| `NotFoundError` | 404 | `AgentFacade.get_job`, `resume_job`, `get_job_result` |
+| `ConflictError` | 409 | `AgentFacade.resume_job` on a completed job |
+| `ValidationError` | 422 | `AgentFacade.run_demo` when the ingress pipeline blocks |
+
+`core.exceptions.ValidationError` is not the same class as `pydantic.ValidationError`. Every response body is `{"detail": "<message>"}`. The router never raises `HTTPException` itself.
+
+The tool layer has its own errors (`ToolError` and subclasses in `internal/tool_box.py`, `SearxngError` in the adapter). They are not mapped to HTTP, because tools run inside a step, not in a request handler.
+
+**Planned:** the orchestrator catches errors and decides: retry (raise `RejectMessage(requeue=True)` in the worker), re-plan, or mark the run `failed`.
+
+## 16. Conventions
+
+- Import from the package root: `from core.config import settings`, `from features.agent.facade import ...`.
+- Every directory under `src/` and `tests/` has an `__init__.py`.
 - Tests mirror the feature layout; file names start with `test_`.
-- Configuration comes only from `core/config.py`; never call `os.getenv` elsewhere.
-- Secrets live in `.env` (never committed); `.env.example` lists every variable.
-- Create a new file only when you can describe its job in one sentence; split a file when it passes roughly 150 lines.
-- Logs include the job id (`job=<id> step=<step> ...`) so one user's journey can be filtered.
+- Configuration comes only from `core/config.py`. Never call `os.getenv` elsewhere.
+- Secrets live in `.env` (never committed). `.env.example` lists every variable.
+- Create a new file only when you can describe its job in one sentence. Split a file when it passes about 150 lines.
+- Logs include the run id (`run=<id> step=<step> ...`) so one user's journey can be filtered.
+- Extensions are registered by hand in `registration.py`. No auto-discovery.
 
+## 17. Implementation order (suggested)
 
-## 9. Implementation order
-
-1. `fsm.py`: `Step` enum and the transition table.
-2. `orchestrator.py`: the loop, with fake steps and no LLM.
-4. Steps one by one: `plan`, `collect`, `validate`, `rank`.
-5. Context management details: product compression, chat summary, budget limits.
-6. `RESEARCH` step, `tools/` and an evaluation set of example queries.
+1. Rename `SearchJob` → `AgentRun` (in progress).
+2. Generic `LLMClient` (`ask_json`/`ask_text`), prompts into steps, remove `gateways.py`/`prompts.py`. LiteLLM aliases `albot-cheap`/`albot-strong`.
+3. `RunState` snapshot, one-transaction checkpoint, resume from snapshot, drop `agent_steps`.
+4. Module layout (`internal/`, `registration.py`, `facade.py`). **Done.**
+5. `agent_worker` with FastStream, quorum queue, DLX, claim/lease. Replace `crawl_worker`/`llm_worker` in compose. Upgrade RabbitMQ to 4.3+.
+6. Ingress/egress pipelines with the first guards (`max_length`, `pii_masking`). **Done** (egress guards are placeholders).
+7. Redis progress + SSE endpoint (**done**, under `/agent/runs/{id}/events`), remaining `/api/runs` endpoints per `api-contract.md`.
+8. Laptop category profile, then the `web_search` tool and real COLLECT. **Profile and `web_search` built; wiring them into the steps and real COLLECT remain.**
+9. Re-plan limit, budget cap, then RESEARCH with the 8-tool-call limit.
+10. Furniture and clothing profiles.

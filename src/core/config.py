@@ -12,6 +12,14 @@ class Settings(BaseSettings):
     database_url: str
     # DATABASE_URL: str
 
+    SEARXNG_URL: str = "http://searxng:8080"
+
+    # The default matches the rabbitmq service in docker-compose.yml.
+    RABBITMQ_URL: str = "amqp://albot:albot_local_pw@rabbitmq:5672/"
+
+    # Live run progress (pub/sub only). The default matches the redis service in docker-compose.yml.
+    REDIS_URL: str = "redis://redis:6379/0"
+
 
 class LLMSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -21,5 +29,5 @@ class LLMSettings(BaseSettings):
     LITELLM_MODEL: str
 
 
-# settings = Settings()
+settings = Settings()
 llm_settings = LLMSettings()
