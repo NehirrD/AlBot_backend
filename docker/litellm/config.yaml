@@ -1,9 +1,54 @@
 model_list:
-  - model_name: albot-default
+  # albot-cheap: Cerebras primary
+  - model_name: albot-cheap
     litellm_params:
-      model: nvidia_nim/mistralai/mistral-large-4-1t-a52b
-      api_key: os.environ/NVIDIA_API_KEY
-      api_base: os.environ/NVIDIA_BASE_URL
+      model: cerebras/qwen-3.8-27b
+      api_key: os.environ/CEREBRAS_API_KEY
+
+  # albot-cheap: Groq fallback
+  - model_name: albot-cheap-groq
+    litellm_params:
+      model: groq/qwen/qwen3.8-27b
+      api_key: os.environ/GROQ_API_KEY
+
+  # albot-cheap: DeepSeek last resort
+  - model_name: albot-cheap-deepseek
+    litellm_params:
+      model: deepseek/deepseek-flash
+      api_key: os.environ/DEEPSEEK_API_KEY
+      # DeepSeek thinking mode requires reasoning_content in tool-call turns; disable it for standard OpenAI-compatible multi-turn tool calling.
+      extra_body:
+        thinking:
+          type: disabled
+
+  # albot-strong: Groq primary
+  - model_name: albot-strong
+    litellm_params:
+      model: groq/openai/gpt-oss-120b
+      api_key: os.environ/GROQ_API_KEY
+
+  # albot-strong: Cerebras fallback
+  - model_name: albot-strong-cerebras
+    litellm_params:
+      model: cerebras/gpt-oss-120b
+      api_key: os.environ/CEREBRAS_API_KEY
+
+  # albot-strong: DeepSeek last resort
+  - model_name: albot-strong-deepseek
+    litellm_params:
+      model: deepseek/deepseek-flash
+      api_key: os.environ/DEEPSEEK_API_KEY
+      extra_body:
+        thinking:
+          type: disabled
+
+router_settings:
+  num_retries: 0
+  allowed_fails: 0
+  cooldown_time: 60
+  fallbacks:
+    - {"albot-cheap": ["albot-cheap-groq", "albot-cheap-deepseek"]}
+    - {"albot-strong": ["albot-strong-cerebras", "albot-strong-deepseek"]}
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
