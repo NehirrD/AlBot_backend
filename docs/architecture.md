@@ -20,7 +20,7 @@ Albot is a Turkish-speaking shopping advisor. The user describes a need. The age
 | Authentication and roles | Zitadel (JWT, role-based) | Implemented |
 | Web search | SearXNG | Partly (`SearxngAdapter` and the `web_search` tool are implemented and tested; no step calls them yet) |
 | Scraping | Crawl4AI | Planned (`src/adapters/crawl4ai/` holds only an empty `__init__.py`) |
-| LLM | LiteLLM proxy, aliases `albot-cheap` and `albot-strong` | Partly (proxy runs, but only one alias `albot-default` exists) |
+| LLM | LiteLLM proxy, aliases `albot-cheap` and `albot-strong` | Implemented (provider routing and fallbacks are configured in `docker/litellm/config.yaml`) |
 | Admin panel | Refine (separate frontend, talks to `/admin` endpoints) | Planned |
 | Dependencies and tasks | Poetry, Poe the Poet | Implemented |
 
@@ -204,9 +204,13 @@ The tool side already exists separately: `internal/tool_box.py` has `ToolBox`, w
   - `albot-cheap`: fast and cheap. Many small calls: understanding, extraction, validation.
   - `albot-strong`: ranking and tool use.
 - Which real model sits behind each alias, and the fallback chain, lives **only** in the LiteLLM config (`docker/litellm/config.yaml`). Changing a model must not change Python code.
-- Current recommendation for the fallback chain: **Cerebras → Groq → DeepSeek** (DeepSeek is paid, last resort).
+- `albot-cheap` uses Cerebras Qwen 3.8 27B, with Groq's same model and DeepSeek Flash as fallbacks.
+- `albot-strong` uses Groq GPT-OSS 120B, with Cerebras GPT-OSS 120B and DeepSeek Flash as fallbacks.
+- LiteLLM reads provider API keys from environment variables. The router uses `num_retries: 0`, `allowed_fails: 0` and a 60-second cooldown.
 
-**Today:** the config has one alias, `albot-default`, pointing to an NVIDIA NIM model. The Python side picks the model from the `LITELLM_MODEL` setting. `adapters/llm/llm_adapter.py` (an OpenAI-compatible client to the proxy) is implemented and tested.
+**Current state:** the active config has `albot-cheap` and `albot-strong`; `albot-default` and NVIDIA are no longer used by the current configuration. The Python gateway selects the alias for each task, with `LITELLM_MODEL` as the adapter's default. `adapters/llm/llm_adapter.py` is an OpenAI-compatible client to the proxy.
+
+**Historical note:** earlier versions used one alias, `albot-default`, pointing to an NVIDIA NIM model. This describes the previous setup, not the current configuration.
 
 ## 8. Module layout
 
