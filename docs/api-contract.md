@@ -2,9 +2,16 @@
 
 The HTTP contract between the Albot backend and the Vue frontend. The frontend can code against this now, using mocks (see section 9).
 
-> **Status: draft, partly implemented.**
-> This document uses the **target** names: `runs`, `run_id`, `/api/runs`. The backend today serves the run endpoints under `/agent` without an `/api` prefix: `POST /agent/runs` and `GET /agent/runs/{run_id}/events` exist (same bodies as below); status and result are still `/agent/jobs/{job_id}...`. The sessions endpoints do not exist yet. When the backend catches up, it will match this document. If something here must change, we change this document first.
+**Status:** draft, partly implemented. This document uses the target names: `runs`, `run_id`, `/api/runs`. The backend serves the run endpoints under `/agent` without an `/api` prefix:
 
+- `POST /agent/runs`
+- `GET /agent/runs/{run_id}`
+- `GET /agent/runs/{run_id}/result`
+- `GET /agent/runs/{run_id}/events` (SSE)
+- `POST /agent/runs/{run_id}/resume`
+- `GET /agent/runs/{run_id}/history` (the stored list of public events)
+
+The sessions endpoints do not exist yet. When the backend catches up, it will match this document. If something here must change, we change this document first.
 ## 1. General rules
 
 - Base path: `/api`.

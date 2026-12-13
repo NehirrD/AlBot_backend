@@ -40,12 +40,12 @@ Albot is a Turkish-speaking shopping advisor. The user describes a need. The age
 
 ### Why "run" and not "search job"
 
-The record was called `SearchJob` / `search_jobs`. It is being renamed to `AgentRun` / `agent_runs`, with `RunStatus` and `run_id`.
+The record used to be called `SearchJob` / `search_jobs`. It is now `AgentRun` / `agent_runs`, with `RunStatus` and `run_id`.
 
 - "Search" already means something else here: SearXNG searches the web and Crawl4AI crawls search results. Three different "searches" caused confusion.
 - Agent frameworks and LLM APIs call one execution of an agent a "run". Using the same word makes docs and tutorials easier to map to our code.
 
-**Status:** the rename is in progress (teammate task). The code still says `SearchJob`, `search_jobs`, `JobStatus`, `job_id` and `/agent/jobs/...`. This document and `api-contract.md` already use the new names.
+**Status:** done. The code uses `AgentRun`, `agent_runs`, `RunStatus`, `run_id` and `/agent/runs/...` (migration `b7d3f19c4a28`).
 
 ## 3. Processes
 
@@ -84,7 +84,7 @@ RabbitMQ may deliver the same message twice (worker crash, network drop, requeue
    RETURNING id;
    ```
 
-   If no row comes back, another worker owns the run (or it is finished). The worker acks the message and does nothing. The worker renews the lease after each step. (`lease_until` and `claimed_by` are new columns; they do not exist yet.)
+   If no row comes back, another worker owns the run (or it is finished). The worker acks the message and does nothing. The worker renews the lease after each step.
 
 2. **Steps are safe to run twice.** A step may crash halfway and run again. Running it again must not create duplicates or wrong totals.
 
@@ -120,8 +120,8 @@ Rules (planned):
 **Today (implemented):**
 
 - `ContextDossier` keeps an in-memory list of events. Steps read earlier results with `dossier.get(Step.X)`, which searches the event list.
-- `AgentRepository.flush_events()` and `update_job()` write in **two separate transactions**.
-- Resume (`POST /agent/jobs/{id}/resume`) **replays the whole log** (`load_dossier()` + `resume_step()`).
+- `AgentRepository.flush_events()` and `update_run()` write in **two separate transactions**.
+- Resume (`POST /agent/runs/{id}/resume`) **replays the whole log** (`load_dossier()` + `resume_step()`).
 - `context_snapshot` exists as a column but is **always `{}`**.
 - `agent_steps` exists as a table and `AdminAgentStepResponse` still describes it, but nothing writes to it.
 - No `llm_call` rows are written yet.
@@ -157,7 +157,7 @@ Because the checked version is what gets stored, a user who reconnects 10 minute
 - `pipelines/base.py` defines `Guard`, `GuardPayload`, `GuardResult` and `Pipeline`. `Guard.check(payload)` is **async** and returns `GuardResult.ok(...)` or `GuardResult.block(reason)`. `Pipeline.run()` runs the guards in list order and stops at the first block.
 - Three guards exist: `MaxLengthGuard` (`pipelines/guards/max_length.py`, ingress, 2000 characters), and two **placeholder** egress guards, in this order: `PiiMaskingGuard` (`pipelines/guards/pii_masking.py`, regex masking of e-mail addresses and Turkish phone numbers; not a complete PII filter) and `BannedWordsGuard` (`pipelines/guards/banned_words.py`, masks a tiny hard-coded word list).
 - The guard lists `INGRESS_GUARDS` and `EGRESS_GUARDS` are in `registration.py`.
-- **Ingress is wired:** `AgentFacade.run_demo()` runs the `IngressPipeline` before the job is created. A block raises `core.exceptions.ValidationError`, which `main.py` maps to `422`. `AgentFacade.start_run()` (`POST /agent/runs`) runs it before the run is stored and published.
+- **Ingress is wired:** `AgentFacade.run_demo()` runs the `IngressPipeline` before the run is created. A block raises `core.exceptions.ValidationError`, which `main.py` maps to `422`. `AgentFacade.start_run()` (`POST /agent/runs`) runs it before the run is stored and published.
 - **Egress is wired:** the orchestrator's `RunOutput` (`internal/run_output.py`) runs it on every `public_message` before the journal rows are written, and on every recommendation `reason` before the recommendations are saved. A blocked progress message is stored as `None` (not shown); a blocked reason is stored as `None`. See section 10, "Live progress".
 
 ## 6. Layers
@@ -232,13 +232,13 @@ src/workers/     agent_worker.py (planned)
 
 ### Today
 
-The target tree above **exists in code** (except `src/workers/` and `steps/research.py`). What each part does today:
+The target tree above **exists in code** (except `steps/research.py`). What each part does today:
 
 | Path | State |
 |---|---|
 | `registration.py` | Real. Composition root. Holds the explicit lists `STEPS`, `TOOLS`, `CATEGORIES`, `INGRESS_GUARDS`, `EGRESS_GUARDS`. |
 | `facade.py` | Real. `AgentFacade` is the only thing `router.py` calls. `start_run()` raises `NotImplementedError` until the queue exists; `run_demo()` is the working path. |
-| `router.py` | Real and thin. Gets the facade through `Depends(get_agent_facade)`. Still under `/agent/...` with `job_id`. |
+| `router.py` | Real and thin. Gets the facade through `Depends(get_agent_facade)`. Under `/agent/...` with `run_id`. |
 | `steps/` | Real. `base.py` holds `BaseStep` and `StepResult`; `plan.py`, `collect.py`, `validate.py`, `rank.py`. No `research.py`. |
 | `tools/` | Real. `base.py` holds `BaseTool`, `ToolContext`, `ToolResult`; `web_search.py` holds `WebSearchTool`. Not called by any step yet. |
 | `categories/` | Real, **not wired**. `base.py` holds `CategoryProfile`, `Verdict`, `BaseRequirements`, `BaseSpecs`, `price_within_budget`; `laptop.py` holds `LaptopProfile`. Steps do not read categories yet. |
@@ -250,7 +250,7 @@ The target tree above **exists in code** (except `src/workers/` and `steps/resea
 | `internal/gateways.py`, `internal/prompts.py` | **Legacy.** `RealLLM`, `ContextToolBox`, `FakeDataset` and the laptop prompts. To be replaced by `LLMClient`, prompts in steps, and category profiles. |
 | `src/adapters/searxng/searxng_adapter.py` | Real. `SearxngAdapter.search(query, limit)` returns `SearchHit` models and raises `SearxngError`. |
 | `src/adapters/crawl4ai/` | Empty package. |
-| `src/workers/` | Does not exist. |
+| `src/workers/agent_worker.py` | Real. FastStream consumer for `agent_runs` and the dead-letter queue. |
 
 The old flat files, `core/agent/base.py`, the empty `llm.py` and `features/search/clients/` are gone. `features/search/` now holds only `dtos.py` and `models.py`.
 
@@ -328,13 +328,13 @@ Example of logic that belongs in a profile and nowhere else: the furniture profi
 ```
 Client  --POST /agent/run-demo {query}-->  FastAPI (JWT checked)
         AgentFacade.run_demo: IngressPipeline (block -> 422)
-        ensure demo chat session, create search_jobs row
+        ensure demo chat session, create agent_runs row
         Orchestrator runs PLAN -> COLLECT (FakeDataset) -> VALIDATE -> RANK  (inside the request)
         recommendations saved
-Client  <--200 {job_id, final_step, recommendations, events}--
+Client  <--200 {run_id, final_step, recommendations, events}--
 ```
 
-The client waits for the whole run. If the request times out, the run is lost unless someone calls `/agent/jobs/{id}/resume`.
+The client waits for the whole run. If the request times out, the run is lost unless someone calls `/agent/runs/{id}/resume`.
 
 ### Live progress (implemented)
 
@@ -359,7 +359,7 @@ API  GET /agent/runs/{run_id}/events  (SSE, Bearer auth, owner only else 404)
 - If the run had already finished when the client connected, the stream sends the replay and closes without waiting for Redis.
 - Event types and wire format: `api-contract.md`, section 5.
 
-**Known gaps:** a failed run that is resumed by hand (`POST /agent/jobs/{id}/resume`) keeps its old `run_failed` row, so a new SSE connection closes at that row. Progress comes per step (the orchestrator saves after each step), not within a step.
+**Known gaps:** a failed run that is resumed by hand (`POST /agent/runs/{id}/resume`) keeps its old `run_failed` row, so a new SSE connection closes at that row. Progress comes per step (the orchestrator saves after each step), not within a step.
 
 ### Target (planned)
 
@@ -449,7 +449,7 @@ The LLM has no memory. It only sees what we send. Too much input lowers quality.
 - Roles come from the token, not from a local table.
 - Two roles: `user` (search and chat) and `admin` (everything, including `/admin`).
 - Authorization is always enforced in the backend, regardless of what the admin panel hides.
-- **Ownership:** a user may only read their own runs and sessions. For someone else's resource the API returns `404`, not `403`, so ids cannot be probed. **Today the `/agent/jobs/...` endpoints do not check ownership.**
+- **Ownership:** a user may only read their own runs and sessions. For someone else's resource the API returns `404`, not `403`, so ids cannot be probed. **All `/agent/runs/...` endpoints check ownership** (`AgentFacade._get_owned_run`, `AgentRepository.run_belongs_to`). The ownership check runs before the status check, so a stranger cannot learn whether a run is completed.
 - `admin` endpoints support pagination, sorting and filtering for Refine and return the total in `X-Total-Count`. Admin actions go to `admin_audit_log`.
 
 ## 14. Layering rules
@@ -483,9 +483,9 @@ Services raise framework-independent errors from `core/exceptions.py`. `main.py`
 |---|---|---|
 | `UnauthorizedError` | 401 | `auth` (token missing or invalid) |
 | `ForbiddenError` | 403 | `auth` (role insufficient) |
-| `NotFoundError` | 404 | `AgentFacade.get_job`, `resume_job`, `get_job_result` |
-| `ConflictError` | 409 | `AgentFacade.resume_job` on a completed job |
-| `ValidationError` | 422 | `AgentFacade.run_demo` when the ingress pipeline blocks |
+| `NotFoundError` | 404 | `AgentFacade.get_run`, `get_run_events`, `get_run_result`, `resume_run` (run missing or not yours), `open_run_events` |
+| `ConflictError` | 409 | `AgentFacade.resume_run` on a completed run |
+| `ValidationError` | 422 | `AgentFacade.run_demo` and `start_run` when the ingress pipeline blocks |
 
 `core.exceptions.ValidationError` is not the same class as `pydantic.ValidationError`. Every response body is `{"detail": "<message>"}`. The router never raises `HTTPException` itself.
 
@@ -506,7 +506,7 @@ The tool layer has its own errors (`ToolError` and subclasses in `internal/tool_
 
 ## 17. Implementation order (suggested)
 
-1. Rename `SearchJob` → `AgentRun` (in progress).
+1. Rename `SearchJob` → `AgentRun`. **Done.**
 2. Generic `LLMClient` (`ask_json`/`ask_text`), prompts into steps, remove `gateways.py`/`prompts.py`. LiteLLM aliases `albot-cheap`/`albot-strong`.
 3. `RunState` snapshot, one-transaction checkpoint, resume from snapshot, drop `agent_steps`.
 4. Module layout (`internal/`, `registration.py`, `facade.py`). **Done.**
