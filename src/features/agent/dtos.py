@@ -3,7 +3,7 @@ from typing import Any
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from core.dtos import JsonDecimal
-from features.agent.models import JobStatus
+from features.agent.models import RunStatus
 from features.catalog.dtos import ProductResponse
 
 #users message: input
@@ -21,15 +21,15 @@ class StartRunResponse(BaseModel):
     """202 body of POST /agent/runs: the run is queued, not finished."""
     run_id: UUID
     session_id: UUID
-    status: JobStatus
+    status: RunStatus
 
 # Responses (users):
 
-class JobResponse(BaseModel):
+class RunResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     session_id: UUID
-    status: JobStatus
+    status: RunStatus
     current_step: str  # plan | collect | validate | research | rank | done | failed
     replan_count: int
     started_at: datetime
@@ -45,7 +45,7 @@ class RecommendationResponse(BaseModel):
 
 
 #Finished job response with 3 - 5 product list
-class JobResultResponse(JobResponse):
+class RunResultResponse(RunResponse):
     recommendations: list[RecommendationResponse] = []
 
 
@@ -53,7 +53,7 @@ class JobResultResponse(JobResponse):
 # Responses (admin only):
 
 #job view w cost and errors
-class AdminJobResponse(JobResponse):
+class AdminRunResponse(RunResponse):
     trigger_message_id: UUID | None = None
     tool_call_count: int
     cost_usd: JsonDecimal
@@ -87,7 +87,7 @@ class SearchFilters(BaseModel):
     requirements: dict[str, Any] = Field(default_factory=dict)
 
 
-class JobEventResponse(BaseModel):
+class RunEventResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     seq: int
     step: str | None = None

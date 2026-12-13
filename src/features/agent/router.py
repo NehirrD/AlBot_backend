@@ -7,9 +7,9 @@ from fastapi import APIRouter, Depends, Header, status
 from fastapi.responses import StreamingResponse
 
 from features.agent.dtos import (
-    JobEventResponse,
-    JobResponse,
-    JobResultResponse,
+    RunEventResponse,
+    RunResponse,
+    RunResultResponse,
     RunRequest,
     StartRunRequest,
     StartRunResponse,
@@ -73,26 +73,25 @@ async def run_demo(body: RunRequest, user: CurrentUser = Depends(get_current_use
     return await facade.run_demo(body.query, user.sub, user.email)
 
 
-@router.get("/jobs/{job_id}", response_model=JobResponse)
-async def get_job(job_id: UUID, user: CurrentUser = Depends(get_current_user),
+@router.get("/runs/{run_id}", response_model=RunResponse)
+async def get_run(run_id: UUID, user: CurrentUser = Depends(get_current_user),
                   facade: AgentFacade = Depends(get_agent_facade)):
-    return await facade.get_job(job_id, user.sub)
+    return await facade.get_run(run_id, user.sub)
 
 
-@router.get("/jobs/{job_id}/events", response_model=list[JobEventResponse])
-async def get_job_events(job_id: UUID, user: CurrentUser = Depends(get_current_user),
+@router.get("/runs/{run_id}/history", response_model=list[RunEventResponse])
+async def get_run_events(run_id: UUID, user: CurrentUser = Depends(get_current_user),
                          facade: AgentFacade = Depends(get_agent_facade)):
-    return await facade.get_job_events(job_id, user.sub)
+    return await facade.get_run_events(run_id, user.sub)
 
-
-@router.post("/jobs/{job_id}/resume")
-async def resume_job(job_id: UUID, user: CurrentUser = Depends(get_current_user),
+@router.post("/runs/{run_id}/resume")
+async def resume_run(run_id: UUID, user: CurrentUser = Depends(get_current_user),
                      facade: AgentFacade = Depends(get_agent_facade)):
     """Rebuilds a crashed or failed job from the database and continues from its last step. Owner only."""
-    return await facade.resume_job(job_id, user.sub)
+    return await facade.resume_run(run_id, user.sub)
 
 
-@router.get("/jobs/{job_id}/result", response_model=JobResultResponse)
-async def get_job_result(job_id: UUID, user: CurrentUser = Depends(get_current_user),
+@router.get("/runs/{run_id}/result", response_model=RunResultResponse)
+async def get_run_result(run_id: UUID, user: CurrentUser = Depends(get_current_user),
                          facade: AgentFacade = Depends(get_agent_facade)):
-    return await facade.get_job_result(job_id, user.sub)
+    return await facade.get_run_result(run_id, user.sub)

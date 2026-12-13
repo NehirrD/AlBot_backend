@@ -4,7 +4,7 @@ from features.agent.internal.fsm import DEFAULT_NEXT, Step
 
 @dataclass
 class ContextDossier:
-    job_id: UUID #search_job.id
+    run_id: UUID #agent_run.id
     session_id: UUID #chat_session.id
     user_query: str
     round: int = 1

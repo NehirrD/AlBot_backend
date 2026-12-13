@@ -13,7 +13,7 @@ from faststream.rabbit.testing import TestRabbitBroker
 
 from core.rabbitmq import AGENT_RUNS_DLQ, AGENT_RUNS_DLX, AGENT_RUNS_QUEUE
 from features.agent.facade import LEASE_SECONDS
-from features.agent.models import JobStatus
+from features.agent.models import RunStatus
 from tests.agent.fakes import FakeOrchestrator, FakeRepository, make_facade
 from workers import agent_worker
 
@@ -26,7 +26,7 @@ def _body(run_id) -> bytes:
 
 def test_runs_the_orchestrator_when_the_claim_succeeds():
     repository, orchestrator = FakeRepository(), FakeOrchestrator()
-    run_id = repository.add_job()
+    run_id = repository.add_run()
     facade = make_facade(repository=repository, orchestrator=orchestrator)
 
     asyncio.run(agent_worker.process_run_requested(_body(run_id), facade, WORKER))  # returns = ack
@@ -38,7 +38,7 @@ def test_runs_the_orchestrator_when_the_claim_succeeds():
 
 def test_skips_and_acks_when_the_claim_fails():
     repository, orchestrator = FakeRepository(claim_succeeds=False), FakeOrchestrator()
-    run_id = repository.add_job(JobStatus.RUNNING)  # another worker holds a valid lease
+    run_id = repository.add_run(RunStatus.RUNNING)  # another worker holds a valid lease
     facade = make_facade(repository=repository, orchestrator=orchestrator)
 
     asyncio.run(agent_worker.process_run_requested(_body(run_id), facade, WORKER))  # no exception = ack
@@ -50,8 +50,8 @@ def test_skips_and_acks_when_the_claim_fails():
 def test_unknown_run_is_permanent_marks_failed_and_acks():
     repository, orchestrator = FakeRepository(), FakeOrchestrator()
     facade = make_facade(repository=repository, orchestrator=orchestrator)
-    missing = repository.add_job()
-    del repository.jobs[missing]
+    missing = repository.add_run()
+    del repository.runs[missing]
 
     asyncio.run(agent_worker.process_run_requested(_body(missing), facade, WORKER))  # no exception = ack
 
@@ -72,7 +72,7 @@ def test_invalid_payload_is_acked_without_touching_anything():
 
 def test_transient_error_rejects_with_requeue_and_releases_the_lease():
     repository = FakeRepository()
-    run_id = repository.add_job()
+    run_id = repository.add_run()
     facade = make_facade(repository=repository,
                          orchestrator=FakeOrchestrator(error=ConnectionError("db down")))
 
@@ -86,25 +86,25 @@ def test_transient_error_rejects_with_requeue_and_releases_the_lease():
 
 def test_dead_letter_marks_the_run_failed():
     repository = FakeRepository()
-    run_id = repository.add_job(JobStatus.RUNNING)
+    run_id = repository.add_run(RunStatus.RUNNING)
     facade = make_facade(repository=repository)
 
     asyncio.run(agent_worker.process_dead_letter(_body(run_id), facade))
 
     assert repository.failed == [(run_id, "dead-lettered after max deliveries")]
-    assert repository.jobs[run_id].status == JobStatus.FAILED
+    assert repository.runs[run_id].status == RunStatus.FAILED
 
 
 def test_dead_letter_retries_when_the_database_is_down():
     class DownRepository(FakeRepository):
-        async def fail_job(self, job_id, error):
+        async def fail_run(self, run_id, error):
             raise ConnectionError("db down")
 
     repository = DownRepository()
     facade = make_facade(repository=repository)
 
     with pytest.raises(RejectMessage):
-        asyncio.run(agent_worker.process_dead_letter(_body(repository.add_job()), facade))
+        asyncio.run(agent_worker.process_dead_letter(_body(repository.add_run()), facade))
 
 
 def test_subscribers_listen_to_the_declared_topology():
@@ -120,7 +120,7 @@ def test_subscribers_listen_to_the_declared_topology():
 
 def test_message_through_test_broker_runs_the_orchestrator(monkeypatch):
     repository, orchestrator = FakeRepository(), FakeOrchestrator()
-    run_id = repository.add_job()
+    run_id = repository.add_run()
     monkeypatch.setattr(agent_worker, "get_facade",
                         lambda: make_facade(repository=repository, orchestrator=orchestrator))
 
@@ -138,7 +138,7 @@ def test_message_through_test_broker_runs_the_orchestrator(monkeypatch):
 
 def test_message_through_test_broker_on_dlq_marks_failed(monkeypatch):
     repository = FakeRepository()
-    run_id = repository.add_job(JobStatus.RUNNING)
+    run_id = repository.add_run(RunStatus.RUNNING)
     monkeypatch.setattr(agent_worker, "get_facade", lambda: make_facade(repository=repository))
 
     async def scenario():

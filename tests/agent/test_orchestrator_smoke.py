@@ -32,7 +32,7 @@ class FakeLLM:
 
 
 def _dossier() -> ContextDossier:
-    return ContextDossier(job_id=uuid4(), session_id=uuid4(),
+    return ContextDossier(run_id=uuid4(), session_id=uuid4(),
                           user_query="gaming laptop under 50000 TL")
 
 

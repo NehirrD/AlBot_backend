@@ -9,7 +9,7 @@ from faststream.rabbit.testing import TestRabbitBroker
 from core.exceptions import ConflictError, NotFoundError, ValidationError
 from core.rabbitmq import AGENT_RUNS_QUEUE, RunPublisher, RunRequested, create_broker
 from features.agent import registration
-from features.agent.models import JobStatus
+from features.agent.models import RunStatus
 from features.auth.dependencies import CurrentUser, get_current_user
 from tests.agent.fakes import (
     FakeOrchestrator, FakePublisher, FakeRepository, FakeSessions, make_facade,
@@ -65,7 +65,7 @@ def test_ingress_block_publishes_nothing_and_creates_nothing():
         asyncio.run(facade.start_run(USER, "x" * 11))
 
     assert publisher.published == []
-    assert repository.jobs == {}
+    assert repository.runs == {}
     assert sessions.calls == []
 
 
@@ -81,7 +81,7 @@ def test_publish_failure_marks_the_run_failed():
         asyncio.run(facade.start_run(USER, "laptop"))
 
     [(run_id, error)] = repository.failed
-    assert repository.jobs[run_id].status.value == "failed"
+    assert repository.runs[run_id].status.value == "failed"
     assert "could not queue run" in error
 
 
@@ -122,9 +122,9 @@ def test_post_runs_returns_422_when_ingress_blocks():
 
 # ---- ownership of the run endpoints: a stranger gets 404 (never 403) ----
 
-def _owned_run(status: JobStatus = JobStatus.QUEUED):
+def _owned_run(status: RunStatus = RunStatus.QUEUED):
     repository = FakeRepository()
-    run_id = repository.add_job(status=status, owner="u1")
+    run_id = repository.add_run(status=status, owner="u1")
     orchestrator = FakeOrchestrator()
     facade = make_facade(repository=repository, orchestrator=orchestrator)
     return facade, orchestrator, run_id
@@ -133,20 +133,20 @@ def _owned_run(status: JobStatus = JobStatus.QUEUED):
 def test_owner_can_read_job_events_and_result():
     facade, _, run_id = _owned_run()
 
-    assert asyncio.run(facade.get_job(run_id, "u1")).id == run_id
-    assert asyncio.run(facade.get_job_events(run_id, "u1")) == []
-    assert asyncio.run(facade.get_job_result(run_id, "u1")).recommendations == []
+    assert asyncio.run(facade.get_run(run_id, "u1")).id == run_id
+    assert asyncio.run(facade.get_run_events(run_id, "u1")) == []
+    assert asyncio.run(facade.get_run_result(run_id, "u1")).recommendations == []
 
 
-@pytest.mark.parametrize("call", ["get_job", "get_job_events", "get_job_result", "resume_job"])
+@pytest.mark.parametrize("call", ["get_run", "get_run_events", "get_run_result", "resume_run"])
 def test_stranger_gets_not_found(call):
-    facade, _, run_id = _owned_run(status=JobStatus.FAILED)
+    facade, _, run_id = _owned_run(status=RunStatus.FAILED)
 
     with pytest.raises(NotFoundError):
         asyncio.run(getattr(facade, call)(run_id, "u2"))
 
 
-@pytest.mark.parametrize("call", ["get_job", "get_job_events", "get_job_result", "resume_job"])
+@pytest.mark.parametrize("call", ["get_run", "get_run_events", "get_run_result", "resume_run"])
 def test_unknown_run_gets_not_found(call):
     facade, _, _ = _owned_run()
 
@@ -155,41 +155,41 @@ def test_unknown_run_gets_not_found(call):
 
 
 def test_stranger_resume_does_not_run_the_orchestrator():
-    facade, orchestrator, run_id = _owned_run(status=JobStatus.FAILED)
+    facade, orchestrator, run_id = _owned_run(status=RunStatus.FAILED)
 
     with pytest.raises(NotFoundError):
-        asyncio.run(facade.resume_job(run_id, "u2"))
+        asyncio.run(facade.resume_run(run_id, "u2"))
 
     assert orchestrator.ran == []
 
 
 def test_stranger_cannot_learn_that_a_run_is_completed():
     # Ownership is checked before status: a stranger gets 404, not 409.
-    facade, _, run_id = _owned_run(status=JobStatus.COMPLETED)
+    facade, _, run_id = _owned_run(status=RunStatus.COMPLETED)
 
     with pytest.raises(NotFoundError):
-        asyncio.run(facade.resume_job(run_id, "u2"))
+        asyncio.run(facade.resume_run(run_id, "u2"))
 
 
 def test_owner_resume_works_and_completed_run_is_refused():
-    facade, orchestrator, run_id = _owned_run(status=JobStatus.FAILED)
-    result = asyncio.run(facade.resume_job(run_id, "u1"))
-    assert result["job_id"] == run_id
+    facade, orchestrator, run_id = _owned_run(status=RunStatus.FAILED)
+    result = asyncio.run(facade.resume_run(run_id, "u1"))
+    assert result["run_id"] == run_id
     assert orchestrator.ran == [run_id]
 
-    facade, _, run_id = _owned_run(status=JobStatus.COMPLETED)
+    facade, _, run_id = _owned_run(status=RunStatus.COMPLETED)
     with pytest.raises(ConflictError):
-        asyncio.run(facade.resume_job(run_id, "u1"))
+        asyncio.run(facade.resume_run(run_id, "u1"))
 
 
 @pytest.mark.parametrize("method,path", [
-    ("get", "/agent/jobs/{id}"),
-    ("get", "/agent/jobs/{id}/events"),
-    ("get", "/agent/jobs/{id}/result"),
-    ("post", "/agent/jobs/{id}/resume"),
+    ("get", "/agent/runs/{id}"),
+    ("get", "/agent/runs/{id}/history"),
+    ("get", "/agent/runs/{id}/result"),
+    ("post", "/agent/runs/{id}/resume"),
 ])
 def test_stranger_gets_404_over_http(method, path):
-    facade, _, run_id = _owned_run(status=JobStatus.FAILED)
+    facade, _, run_id = _owned_run(status=RunStatus.FAILED)
     app = _override(facade, STRANGER)
     try:
         response = getattr(TestClient(app), method)(path.format(id=run_id))
@@ -199,7 +199,7 @@ def test_stranger_gets_404_over_http(method, path):
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("path", ["/agent/jobs/{id}", "/agent/jobs/{id}/result"])
+@pytest.mark.parametrize("path", ["/agent/runs/{id}", "/agent/runs/{id}/result"])
 def test_owner_gets_200_over_http(path):
     facade, _, run_id = _owned_run()
     app = _override(facade)  # USER owns the run

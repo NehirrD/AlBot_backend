@@ -6,7 +6,7 @@ from sqlalchemy import Update, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert  # upsert için Postgres'e özel insert
 from core.database import SessionLocal
 from features.agent.internal.context_dossier import ContextDossier
-from features.agent.models import ContextLog, JobStatus, Recommendation, SearchJob
+from features.agent.models import ContextLog, RunStatus, Recommendation, AgentRun
 from features.auth.models import User
 from features.catalog.models import Product
 from features.chat.models import ChatSession
@@ -14,16 +14,16 @@ from features.chat.models import ChatSession
 
 class AgentRepository:
 
-    async def create_job(self, session_id: UUID) -> UUID:
+    async def create_run(self, session_id: UUID) -> UUID:
         async with SessionLocal() as db:
-            job = SearchJob(session_id=session_id)
+            job = AgentRun(session_id=session_id)
             db.add(job)
             await db.flush()
-            job_id = job.id
+            run_id = job.id
             await db.commit()
-            return job_id
+            return run_id
 
-    async def create_queued_job(self, session_id: UUID, user_message: str) -> UUID:
+    async def create_queued_run(self, session_id: UUID, user_message: str) -> UUID:
         """Creates a job with status ``queued`` plus its first journal row, in one transaction.
 
         The worker rebuilds the run from the database (``load_dossier``), and
@@ -31,27 +31,27 @@ class AgentRepository:
         So that event must exist before the run id is published.
         """
         async with SessionLocal() as db:
-            job = SearchJob(session_id=session_id, status=JobStatus.QUEUED)
+            job = AgentRun(session_id=session_id, status=RunStatus.QUEUED)
             db.add(job)
             await db.flush()  # sends the INSERT so job.id is known
             db.add(ContextLog(
-                session_id=session_id, job_id=job.id, seq=1, kind="user_message",
+                session_id=session_id, run_id=job.id, seq=1, kind="user_message",
                 actor="user", step=None, replan_round=1, summary=user_message,
                 public_message=None, data={},
             ))
-            job_id = job.id
+            run_id = job.id
             await db.commit()
-            return job_id
+            return run_id
 
     @staticmethod
-    def claim_statement(job_id: UUID, worker_id: str, lease_seconds: int) -> Update:
+    def claim_statement(run_id: UUID, worker_id: str, lease_seconds: int) -> Update:
         """The atomic claim as a SQLAlchemy statement (separate so tests can inspect it).
 
         Renders as::
 
-            UPDATE search_jobs
+            UPDATE agent_runs
             SET status='running', claimed_by=:worker_id, lease_until=now() + :lease
-            WHERE id = :job_id
+            WHERE id = :run_id
               AND (status = 'queued' OR (status = 'running' AND lease_until < now()))
             RETURNING id
 
@@ -60,25 +60,25 @@ class AgentRepository:
         A completed, failed or cancelled job never matches.
         """
         return (
-            update(SearchJob)
+            update(AgentRun)
             .where(
-                SearchJob.id == job_id,
+                AgentRun.id == run_id,
                 or_(
-                    SearchJob.status == JobStatus.QUEUED,
-                    and_(SearchJob.status == JobStatus.RUNNING, SearchJob.lease_until < func.now()),
+                    AgentRun.status == RunStatus.QUEUED,
+                    and_(AgentRun.status == RunStatus.RUNNING, AgentRun.lease_until < func.now()),
                 ),
             )
             .values(
-                status=JobStatus.RUNNING,
+                status=RunStatus.RUNNING,
                 claimed_by=worker_id,
                 lease_until=func.now() + timedelta(seconds=lease_seconds),
             )
-            .returning(SearchJob.id)
+            .returning(AgentRun.id)
             # Nothing is loaded in this session, so there is nothing for the ORM to sync.
             .execution_options(synchronize_session=False)
         )
 
-    async def claim_job(self, job_id: UUID, worker_id: str, lease_seconds: int) -> bool:
+    async def claim_run(self, run_id: UUID, worker_id: str, lease_seconds: int) -> bool:
         """Atomically claims a job for one worker. True = this worker may run it.
 
         One UPDATE ... RETURNING is atomic in PostgreSQL: if two workers race for
@@ -86,12 +86,12 @@ class AgentRepository:
         clause after the first commits, and it then matches nothing.
         """
         async with SessionLocal() as db:
-            result = await db.execute(self.claim_statement(job_id, worker_id, lease_seconds))
+            result = await db.execute(self.claim_statement(run_id, worker_id, lease_seconds))
             claimed = result.scalar_one_or_none() is not None
             await db.commit()
             return claimed
 
-    async def release_claim(self, job_id: UUID, worker_id: str) -> None:
+    async def release_claim(self, run_id: UUID, worker_id: str) -> None:
         """Ends this worker's lease now, so a redelivered message can claim the job again.
 
         Called before a transient error sends the message back to the queue.
@@ -99,15 +99,15 @@ class AgentRepository:
         """
         async with SessionLocal() as db:
             await db.execute(
-                update(SearchJob)
-                .where(SearchJob.id == job_id, SearchJob.claimed_by == worker_id,
-                       SearchJob.status == JobStatus.RUNNING)
+                update(AgentRun)
+                .where(AgentRun.id == run_id, AgentRun.claimed_by == worker_id,
+                       AgentRun.status == RunStatus.RUNNING)
                 .values(lease_until=func.now())
                 .execution_options(synchronize_session=False)
             )
             await db.commit()
 
-    async def fail_job(self, job_id: UUID, error: str) -> bool:
+    async def fail_run(self, run_id: UUID, error: str) -> bool:
         """Marks a job ``failed`` unless it already finished. True = a row was changed.
 
         A finished job (completed, failed, cancelled) is never overwritten: a late
@@ -115,11 +115,11 @@ class AgentRepository:
         """
         async with SessionLocal() as db:
             result = await db.execute(
-                update(SearchJob)
-                .where(SearchJob.id == job_id,
-                       SearchJob.status.in_([JobStatus.QUEUED, JobStatus.RUNNING]))
-                .values(status=JobStatus.FAILED, last_error=error, finished_at=func.now())
-                .returning(SearchJob.id)
+                update(AgentRun)
+                .where(AgentRun.id == run_id,
+                       AgentRun.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]))
+                .values(status=RunStatus.FAILED, last_error=error, finished_at=func.now())
+                .returning(AgentRun.id)
                 .execution_options(synchronize_session=False)
             )
             changed = result.scalar_one_or_none() is not None
@@ -133,7 +133,7 @@ class AgentRepository:
         async with SessionLocal() as db:
             for e in new_events:
                 db.add(ContextLog(
-                    session_id=dossier.session_id, job_id=dossier.job_id,
+                    session_id=dossier.session_id, run_id=dossier.run_id,
                     seq=e["seq"], kind=e["kind"], actor=e["actor"], step=e["step"],
                     replan_round=e["replan_round"], summary=e["summary"],
                     public_message=e["public_message"], data=e["data"],
@@ -141,8 +141,8 @@ class AgentRepository:
             await db.commit()
         dossier.saved = len(dossier.events)
 
-    async def update_job(self, job_id: UUID, *, current_step: str | None = None,
-                         status: JobStatus | None = None, last_error: str | None = None,
+    async def update_run(self, run_id: UUID, *, current_step: str | None = None,
+                         status: RunStatus | None = None, last_error: str | None = None,
                          finished: bool = False) -> None:
         values: dict = {}
         if current_step is not None:
@@ -156,52 +156,52 @@ class AgentRepository:
         if not values:
             return
         async with SessionLocal() as db:
-            await db.execute(update(SearchJob).where(SearchJob.id == job_id).values(**values))
+            await db.execute(update(AgentRun).where(AgentRun.id == run_id).values(**values))
             await db.commit()
 
-    async def get_job(self, job_id: UUID) -> SearchJob | None:
+    async def get_run(self, run_id: UUID) -> AgentRun | None:
         async with SessionLocal() as db:
-            return await db.get(SearchJob, job_id)
+            return await db.get(AgentRun, run_id)
 
-    async def job_belongs_to(self, job_id: UUID, user_sub: str) -> bool:
+    async def run_belongs_to(self, run_id: UUID, user_sub: str) -> bool:
         """True when the job exists and its chat session belongs to the user with this token ``sub``."""
         async with SessionLocal() as db:
             found = (await db.execute(
-                select(SearchJob.id)
-                .join(ChatSession, ChatSession.id == SearchJob.session_id)
+                select(AgentRun.id)
+                .join(ChatSession, ChatSession.id == AgentRun.session_id)
                 .join(User, User.id == ChatSession.user_id)
-                .where(SearchJob.id == job_id, User.external_auth_id == user_sub)
+                .where(AgentRun.id == run_id, User.external_auth_id == user_sub)
             )).scalar_one_or_none()
             return found is not None
 
-    async def events_after(self, job_id: UUID, seq: int) -> list[dict]:
+    async def events_after(self, run_id: UUID, seq: int) -> list[dict]:
         """Journal events with ``seq`` greater than the given one, oldest first (for SSE replay)."""
         async with SessionLocal() as db:
             rows = (await db.execute(
                 select(ContextLog)
-                .where(ContextLog.job_id == job_id, ContextLog.seq > seq)
+                .where(ContextLog.run_id == run_id, ContextLog.seq > seq)
                 .order_by(ContextLog.seq)
             )).scalars().all()
         return [{"seq": r.seq, "kind": r.kind, "step": r.step, "public_message": r.public_message}
                 for r in rows]
 
-    async def public_events(self, job_id: UUID) -> list[ContextLog]:
+    async def public_events(self, run_id: UUID) -> list[ContextLog]:
         async with SessionLocal() as db:
             result = await db.execute(
                 select(ContextLog)
-                .where(ContextLog.job_id == job_id, ContextLog.public_message.is_not(None))
+                .where(ContextLog.run_id == run_id, ContextLog.public_message.is_not(None))
                 .order_by(ContextLog.seq)
             )
             return list(result.scalars())
 
 
-    async def save_recommendations(self, job_id: UUID, recs: list[dict]) -> None:
+    async def save_recommendations(self, run_id: UUID, recs: list[dict]) -> None:
         async with SessionLocal() as db:
-            await db.execute(delete(Recommendation).where(Recommendation.job_id == job_id))
+            await db.execute(delete(Recommendation).where(Recommendation.run_id == run_id))
             for r in recs:
                 product_id = await self._upsert_product(db, r["product"])
                 db.add(Recommendation(
-                    job_id=job_id,
+                    run_id=run_id,
                     product_id=product_id,
                     rank=r["rank"],
                     score=Decimal(str(r["score"])) if r.get("score") is not None else None,
@@ -234,28 +234,28 @@ class AgentRepository:
         ).returning(Product.id)
         return (await db.execute(stmt)).scalar_one()
 
-    async def get_recommendations(self, job_id: UUID) -> list[tuple[Recommendation, Product]]:
+    async def get_recommendations(self, run_id: UUID) -> list[tuple[Recommendation, Product]]:
         async with SessionLocal() as db:
             result = await db.execute(
                 select(Recommendation, Product)
                 .join(Product, Product.id == Recommendation.product_id)
-                .where(Recommendation.job_id == job_id)
+                .where(Recommendation.run_id == run_id)
                 .order_by(Recommendation.rank)
             )
             return list(result.all())
 
-    async def load_dossier(self, job_id: UUID) -> ContextDossier | None:
+    async def load_dossier(self, run_id: UUID) -> ContextDossier | None:
         async with SessionLocal() as db:
-            job = await db.get(SearchJob, job_id)
+            job = await db.get(AgentRun, run_id)
             if job is None:
                 return None
             rows = (await db.execute(
-                select(ContextLog).where(ContextLog.job_id == job_id).order_by(ContextLog.seq)
+                select(ContextLog).where(ContextLog.run_id == run_id).order_by(ContextLog.seq)
             )).scalars().all()
 
         query = next((r.summary for r in rows if r.kind == "user_message"), "")
         dossier = ContextDossier(
-            job_id=job.id, session_id=job.session_id, user_query=query,
+            run_id=job.id, session_id=job.session_id, user_query=query,
             round=max((r.replan_round for r in rows), default=1),
         )
         dossier.events = [

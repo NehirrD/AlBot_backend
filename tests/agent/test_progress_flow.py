@@ -16,7 +16,7 @@ from features.agent.internal.fsm import Step
 from features.agent.internal.gateways import ContextToolBox, FakeDataset
 from features.agent.internal.orchestrator import Orchestrator
 from features.agent.internal.run_output import RunOutput
-from features.agent.models import JobStatus
+from features.agent.models import RunStatus
 from features.agent.pipelines.guards.banned_words import WORD_MASK
 from features.agent.pipelines.guards.pii_masking import EMAIL_MASK
 from features.auth.dependencies import CurrentUser, get_current_user
@@ -42,7 +42,7 @@ def run_orchestrator(bus: FakeProgressBus, log: list[str]) -> tuple[JournalRepos
     steps = registration.build_steps()
     orchestrator = Orchestrator(steps, ContextToolBox(llm=LeakyLLM(), dataset=FakeDataset()),
                                 repository, output)
-    dossier = ContextDossier(job_id=uuid4(), session_id=uuid4(), user_query="laptop")
+    dossier = ContextDossier(run_id=uuid4(), session_id=uuid4(), user_query="laptop")
     return repository, asyncio.run(orchestrator.run(dossier))
 
 
@@ -103,7 +103,7 @@ def stream(facade, run_id, user_sub="u1", last_seq=0) -> list:
 
 def test_other_users_run_is_not_found():
     repository = FakeRepository()
-    run_id = repository.add_job(owner="someone-else")
+    run_id = repository.add_run(owner="someone-else")
 
     with pytest.raises(NotFoundError):
         stream(make_facade(repository=repository), run_id)
@@ -113,7 +113,7 @@ def test_other_users_run_is_not_found():
 
 def test_subscribes_before_replay_and_merges_without_duplicates():
     repository = FakeRepository()
-    run_id = repository.add_job(status=JobStatus.RUNNING, journal=[
+    run_id = repository.add_run(status=RunStatus.RUNNING, journal=[
         journal_row(1, "user_message"), journal_row(2, "step_finished", "plan bitti"),
         journal_row(3, "step_started"), journal_row(4, "step_finished", "collect bitti"),
     ])
@@ -135,7 +135,7 @@ def test_sse_endpoint_replays_a_finished_run_and_closes():
     import main
 
     repository = FakeRepository()
-    run_id = repository.add_job(status=JobStatus.COMPLETED, journal=[
+    run_id = repository.add_run(status=RunStatus.COMPLETED, journal=[
         journal_row(2, "step_finished", "plan bitti"),
         journal_row(4, "step_finished", "collect bitti"),
         journal_row(5, "run_completed"),

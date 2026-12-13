@@ -72,7 +72,7 @@ def get_facade() -> AgentFacade:
 
 
 def worker_id() -> str:
-    """Identifies this process in ``search_jobs.claimed_by``: hostname + pid."""
+    """Identifies this process in ``agent_runs.claimed_by``: hostname + pid."""
     return f"{socket.gethostname()}:{os.getpid()}"
 
 
