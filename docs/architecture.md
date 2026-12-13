@@ -115,7 +115,7 @@ Rules (planned):
 
 - **Resume reads the snapshot**, not the whole log. A worker that takes over a run loads `RunState` from `context_snapshot` and continues at `current_step`.
 - **One checkpoint = one transaction.** After a step, the new journal rows and the updated `agent_runs` row (snapshot, `current_step`, counters, lease) are written in a single database transaction. There is never a state where the log says "step finished" but the snapshot does not, or the reverse.
-- The **`agent_steps` table will be removed.** Its content (input, output, model, tokens, latency, error) is covered by `context_log` rows with `kind="llm_call"` and `kind="error"`.
+- The **`agent_steps` table was removed.** Its content (input, output, model, tokens, latency, error) is covered by `context_log` rows with `kind="llm_call"` and `kind="error"`.
 
 **Today (implemented):**
 
@@ -123,7 +123,6 @@ Rules (planned):
 - `AgentRepository.flush_events()` and `update_run()` write in **two separate transactions**.
 - Resume (`POST /agent/runs/{id}/resume`) **replays the whole log** (`load_dossier()` + `resume_step()`).
 - `context_snapshot` exists as a column but is **always `{}`**.
-- `agent_steps` exists as a table and `AdminAgentStepResponse` still describes it, but nothing writes to it.
 - No `llm_call` rows are written yet.
 
 ## 5. Agent boundary: single entry, single exit
@@ -270,7 +269,8 @@ Each base file also explains this in its docstring.
 
 1. Add a member to `Step` in `internal/fsm.py` and its allowed transitions to `TRANSITIONS` (and `DEFAULT_NEXT` if it has a default next step).
 2. Create `steps/<name>.py` with a class that subclasses `BaseStep`, sets `name = Step.<NAME>` and implements `async def run(self, context_dossier, ctx) -> StepResult`.
-3. Reach the outside world only through `ctx`. Keep `data` small and make the step safe to run twice.4. Add the class to `STEPS` in `registration.py` and add a test under `tests/agent/`.
+3. Reach the outside world only through `ctx`. Keep `data` small and make the step safe to run twice.
+4. Add the class to `STEPS` in `registration.py` and add a test under `tests/agent/`.
 
 **A tool** (`tools/base.py`)
 
@@ -507,7 +507,7 @@ The tool layer has its own errors (`ToolError` and subclasses in `internal/tool_
 
 1. Rename `SearchJob` → `AgentRun`. **Done.**
 2. Generic `LLMClient` (`ask_json`/`ask_text`), prompts into steps, remove `gateways.py`/`prompts.py`. LiteLLM aliases `albot-cheap`/`albot-strong`.
-3. `RunState` snapshot, one-transaction checkpoint, resume from snapshot, drop `agent_steps`.
+3. `RunState` snapshot, one-transaction checkpoint, resume from snapshot.
 4. Module layout (`internal/`, `registration.py`, `facade.py`). **Done.**
 5. `agent_worker` with FastStream, quorum queue, DLX, claim/lease. Replace `crawl_worker`/`llm_worker` in compose. Upgrade RabbitMQ to 4.3+.
 6. Ingress/egress pipelines with the first guards (`max_length`, `pii_masking`). **Done** (egress guards are placeholders).

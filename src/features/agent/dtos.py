@@ -60,22 +60,6 @@ class AdminRunResponse(RunResponse):
     last_error: str | None = None
     updated_at: datetime
 
-#Trace of one agent step
-#Helps admins to see why it recommened this product
-class AdminAgentStepResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: UUID
-    step_number: int
-    step: str
-    input_context: dict[str, Any] | None = None  #what the LLM was shown
-    output: dict[str, Any] | None = None  #what the LLM answered
-    model: str | None = None  #cheap or strong model
-    prompt_tokens: int | None = None
-    completion_tokens: int | None = None
-    latency_ms: int | None = None
-    error: str | None = None
-    created_at: datetime
-
 
 class SearchFilters(BaseModel):
     use_case: str = ""

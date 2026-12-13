@@ -14,7 +14,7 @@ PostgreSQL, accessed through SQLAlchemy (async) with Alembic migrations. This do
 | Users | `users` |
 | Catalog | `categories`, `category_criteria`, `products`, `favorites` |
 | Chat | `chat_sessions`, `chat_messages` |
-| Agent | `agent_runs`, `context_log`, `crawled_pages`, `agent_steps`, `search_queries`, `recommendations` |
+| Agent | `agent_runs`, `context_log`, `crawled_pages`, `search_queries`, `recommendations` |
 | Admin | `admin_audit_log` |
 
 ### Where each table is defined
@@ -27,7 +27,7 @@ Each table lives in the `models.py` of the feature that owns it. Foreign keys to
 | `features/auth/models.py` | `users` | none |
 | `features/catalog/models.py` | `categories`, `category_criteria`, `products`, `favorites` | `stock_status` |
 | `features/chat/models.py` | `chat_sessions`, `chat_messages` | `message_role`, `session_status` |
-| `features/agent/models.py` | `agent_runs`, `context_log`, `agent_steps`, `recommendations` | `run_status` |
+| `features/agent/models.py` | `agent_runs`, `context_log`, `recommendations` | `run_status` |
 | `features/search/models.py` | `search_queries`, `crawled_pages` | none |
 | `features/admin/models.py` | `admin_audit_log` | none |
 
@@ -172,6 +172,8 @@ Indexes: `(run_id, seq)` unique, `(session_id, created_at)` for session-level qu
 
 `seq` is assigned in one place only: the orchestrator's journal append function. A run is processed by one worker at a time, so "last seq + 1" is enough. If two writers collide, the unique constraint catches it.
 
+LLM call traces (model, tokens, cost, latency) are rows with `kind="llm_call"`. They replace the old `agent_steps` table.
+
 ### `crawled_pages`
 Raw HTML pages fetched by the crawler. They are large, so they live in their own table; `agent_runs` only points to them by id. This also prevents raw HTML from being sent to the LLM by accident.
 
@@ -185,20 +187,6 @@ Raw HTML pages fetched by the crawler. They are large, so they live in their own
 | `fetched_at` | When it was fetched |
 
 Old runs' pages will need a cleanup job later (for example after 7 days).
-
-### `agent_steps`
-A trace of every step. It answers "why did the agent recommend this?" and "why was this run so expensive?". Very useful for debugging. (Planned for removal: its content moves to `context_log` rows with `kind="llm_call"`.)
-
-| Column | Purpose |
-|---|---|
-| `run_id` / `step_number` | Which run, which step in order (unique together) |
-| `step` | Which step: `plan`, `collect`, `validate`, `research`, `rank` |
-| `input_context` | What the LLM was shown in this step |
-| `output` | What the LLM answered |
-| `model` | Which model was used (cheap or strong) |
-| `prompt_tokens` / `completion_tokens` | Tokens sent and received (cost calculation) |
-| `latency_ms` | How long the step took |
-| `error` | Error, if the step failed |
 
 ### `search_queries`
 The user's request turned into a search. Keeps what filters "affordable laptop for rendering" became.
@@ -246,4 +234,4 @@ An enum limits a column to a fixed list of values, which prevents typos.
 | `run_status` | `queued`, `running`, `waiting_user`, `completed`, `failed`, `cancelled` | `agent_runs.status` |
 | `stock_status` | `in_stock`, `out_of_stock`, `unknown` | `products.stock_status` |
 
-`agent_runs.current_step` and `agent_steps.step` are plain `varchar` on purpose: the steps are defined as an enum in code (`internal/fsm.py`), so adding a step does not need a migration.
+`agent_runs.current_step` is a plain `varchar` on purpose: the steps are defined as an enum in code (`internal/fsm.py`), so adding a step does not need a migration.

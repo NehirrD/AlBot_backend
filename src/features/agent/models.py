@@ -76,23 +76,6 @@ class AgentRun(Base):
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class AgentStep(Base):  # removed in task 5
-    __tablename__ = "agent_steps"
-    __table_args__ = (UniqueConstraint("run_id", "step_number"),)
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
-    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False)
-    step_number: Mapped[int] = mapped_column(Integer, nullable=False)
-    step: Mapped[str] = mapped_column(String, nullable=False)
-    input_context: Mapped[dict | None] = mapped_column(JSONB)
-    output: Mapped[dict | None] = mapped_column(JSONB)
-    model: Mapped[str | None] = mapped_column(String)
-    prompt_tokens: Mapped[int | None] = mapped_column(Integer)
-    completion_tokens: Mapped[int | None] = mapped_column(Integer)
-    latency_ms: Mapped[int | None] = mapped_column(Integer)
-    error: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-
-
 class Recommendation(Base):
     __tablename__ = "recommendations"
     __table_args__ = (UniqueConstraint("run_id", "product_id"), Index("ix_recommendations_run_rank", "run_id", "rank"))
