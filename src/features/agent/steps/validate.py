@@ -5,7 +5,7 @@ from features.agent.steps.base import BaseStep, StepResult
 class ValidateStep(BaseStep):
     name = Step.VALIDATE
 
-    async def run(self, context_dossier, context_tool_box):
+    async def run(self, context_dossier, ctx):
         filters = context_dossier.get(Step.PLAN)["filters"]
         products = context_dossier.get(Step.COLLECT)["products"]
         req = filters["requirements"]

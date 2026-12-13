@@ -1,17 +1,17 @@
 from features.agent.steps.base import BaseStep
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import DEFAULT_NEXT, Step, check
-from features.agent.internal.gateways import ContextToolBox
+from features.agent.internal.gateways import StepContext
 from features.agent.internal.progress import DEFAULT_FAILED_REASON, RUN_COMPLETED, RUN_FAILED
 from features.agent.internal.run_output import RunOutput
 from features.agent.models import RunStatus
 
 
 class Orchestrator:
-    def __init__(self, steps: list[BaseStep], context_tool_box: ContextToolBox,
+    def __init__(self, steps: list[BaseStep], ctx: StepContext,
                  repository=None, output: RunOutput | None = None):
         self.steps = {s.name: s for s in steps}
-        self.context_tool_box = context_tool_box
+        self.ctx = ctx
         self.repository = repository
         # The single exit: egress check before saving, Redis publish after saving.
         self.output = output
@@ -63,7 +63,7 @@ class Orchestrator:
             context_dossier.add("step_started", "orchestrator", current)
             await self._save(context_dossier, step=current)
             try:
-                result = await step.run(context_dossier, self.context_tool_box)
+                result = await step.run(context_dossier, self.ctx)
                 context_dossier.add("step_finished", "orchestrator", current,
                                     result.summary, result.public_message, result.data)
                 nxt = result.next or DEFAULT_NEXT[current]

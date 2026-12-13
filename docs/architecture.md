@@ -36,7 +36,7 @@ Albot is a Turkish-speaking shopping advisor. The user describes a need. The age
 | **Tool** | A capability the LLM can choose and call, e.g. `web_search`. |
 | **Guard** | One check in the ingress or egress pipeline, e.g. max length or PII masking. |
 | **Category profile** | Everything category-specific: filter schema, spec schema, prompt text, code rules. |
-| **ctx** | The object passed to every step. Today `ContextToolBox`; suggested new name `StepContext`. |
+| **ctx** | The object passed to every step. Class `StepContext`: it carries what a step needs to do its work (the LLM client, the data source). |
 
 ### Why "run" and not "search job"
 
@@ -193,9 +193,9 @@ The old step-specific **gateway** puts prompts inside the LLM layer: `LLMGateway
 
 ### ctx
 
-`ctx` is the object every step receives. It gives the step the LLM client, the tool box and the repository it may use. Today it is `ContextToolBox` (defined in `internal/gateways.py`) with two fields: `llm` (the gateway) and `dataset` (`FakeDataset`, six hard-coded laptops). The suggested new name is `StepContext`; the teammate doing the refactor makes the final choice.
+`ctx` is the object every step receives. It is an instance of `StepContext` (defined in `internal/gateways.py`) and carries everything a step needs to do its work, the way `HttpContext` carries everything the code needs to handle one request. Today it has two fields: `llm` (the gateway) and `dataset` (`FakeDataset`, six hard-coded laptops). The name `StepContext` was chosen because the object holds services, not tools: tools are what the LLM calls.
 
-The tool side already exists separately: `internal/tool_box.py` has `ToolBox`, which looks up a tool by name, validates the LLM's arguments against the tool's `Args` model, and runs it with a timeout (default 20 s). It raises `UnknownToolError`, `InvalidToolArgsError` or `ToolTimeoutError`. `build_tool_box()` in `registration.py` creates it, but it is **not in `ctx` yet** and no step calls a tool. Tools reach adapters only through `ToolContext` (today one field: `searxng`).
+The tool side exists separately: `internal/tool_box.py` has `ToolBox`, which looks up a tool by name, validates the LLM's arguments against the tool's `Args` model, and runs it with a timeout (default 20 s). It raises `UnknownToolError`, `InvalidToolArgsError` or `ToolTimeoutError`. `build_tool_box()` in `registration.py` creates it, but it is **not in `ctx` yet** and no step calls a tool. Tools reach adapters only through `ToolContext` (today one field: `searxng`).
 
 ## 7. LLM
 
@@ -247,7 +247,7 @@ The target tree above **exists in code** (except `steps/research.py`). What each
 | `internal/run_output.py`, `progress.py`, `progress_bus.py` | Real. Live progress: egress + publish, replay/live merge, Redis pub/sub (section 10). |
 | `internal/tool_box.py` | Real. Not in `ctx` yet (section 6). |
 | `internal/policy.py` | **Placeholder.** Only a docstring; budget and retry limits are not implemented. |
-| `internal/gateways.py`, `internal/prompts.py` | **Legacy.** `RealLLM`, `ContextToolBox`, `FakeDataset` and the laptop prompts. To be replaced by `LLMClient`, prompts in steps, and category profiles. |
+| `internal/gateways.py`, `internal/prompts.py` | **Legacy.** `RealLLM`, `StepContext`, `FakeDataset` and the laptop prompts. To be replaced by `LLMClient`, prompts in steps, and category profiles. |
 | `src/adapters/searxng/searxng_adapter.py` | Real. `SearxngAdapter.search(query, limit)` returns `SearchHit` models and raises `SearxngError`. |
 | `src/adapters/crawl4ai/` | Empty package. |
 | `src/workers/agent_worker.py` | Real. FastStream consumer for `agent_runs` and the dead-letter queue. |
@@ -269,9 +269,8 @@ Each base file also explains this in its docstring.
 **A step** (`steps/base.py`)
 
 1. Add a member to `Step` in `internal/fsm.py` and its allowed transitions to `TRANSITIONS` (and `DEFAULT_NEXT` if it has a default next step).
-2. Create `steps/<name>.py` with a class that subclasses `BaseStep`, sets `name = Step.<NAME>` and implements `async def run(self, context_dossier, context_tool_box) -> StepResult`.
-3. Reach the outside world only through `context_tool_box`. Keep `data` small and make the step safe to run twice.
-4. Add the class to `STEPS` in `registration.py` and add a test under `tests/agent/`.
+2. Create `steps/<name>.py` with a class that subclasses `BaseStep`, sets `name = Step.<NAME>` and implements `async def run(self, context_dossier, ctx) -> StepResult`.
+3. Reach the outside world only through `ctx`. Keep `data` small and make the step safe to run twice.4. Add the class to `STEPS` in `registration.py` and add a test under `tests/agent/`.
 
 **A tool** (`tools/base.py`)
 

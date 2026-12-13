@@ -13,7 +13,7 @@ from core.exceptions import NotFoundError
 from features.agent import registration
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
-from features.agent.internal.gateways import ContextToolBox, FakeDataset
+from features.agent.internal.gateways import StepContext, FakeDataset
 from features.agent.internal.orchestrator import Orchestrator
 from features.agent.internal.run_output import RunOutput
 from features.agent.models import RunStatus
@@ -40,7 +40,7 @@ def run_orchestrator(bus: FakeProgressBus, log: list[str]) -> tuple[JournalRepos
     repository = JournalRepository(log)
     output = RunOutput(registration.build_egress_pipeline(), bus)
     steps = registration.build_steps()
-    orchestrator = Orchestrator(steps, ContextToolBox(llm=LeakyLLM(), dataset=FakeDataset()),
+    orchestrator = Orchestrator(steps, StepContext(llm=LeakyLLM(), dataset=FakeDataset()),
                                 repository, output)
     dossier = ContextDossier(run_id=uuid4(), session_id=uuid4(), user_query="laptop")
     return repository, asyncio.run(orchestrator.run(dossier))
