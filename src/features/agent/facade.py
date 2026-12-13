@@ -135,13 +135,23 @@ class AgentFacade:
             "events": dossier.events,
         }
 
-    async def get_job(self, job_id: UUID) -> SearchJob:
+    async def _get_owned_job(self, job_id: UUID, user_sub: str) -> SearchJob:
+        """Returns the job if it belongs to the user, else NotFoundError (404, never 403).
+
+        Not found and not yours look the same, so run ids cannot be probed.
+        """
+        if not await self.repository.job_belongs_to(job_id, user_sub):
+            raise NotFoundError("Run not found")
         job = await self.repository.get_job(job_id)
-        if job is None:
-            raise NotFoundError("Job not found")
+        if job is None:  # deleted between the two queries
+            raise NotFoundError("Run not found")
         return job
 
-    async def get_job_events(self, job_id: UUID) -> list[ContextLog]:
+    async def get_job(self, job_id: UUID, user_sub: str) -> SearchJob:
+        return await self._get_owned_job(job_id, user_sub)
+
+    async def get_job_events(self, job_id: UUID, user_sub: str) -> list[ContextLog]:
+        await self._get_owned_job(job_id, user_sub)
         return await self.repository.public_events(job_id)
 
     async def open_run_events(self, run_id: UUID, user_sub: str,
@@ -171,21 +181,23 @@ class AgentFacade:
             async for event in replay_then_live(replay, live, last_seq, finished):
                 yield event
 
-    async def resume_job(self, job_id: UUID) -> dict:
+    async def resume_job(self, job_id: UUID, user_sub: str) -> dict:
         """Rebuilds a crashed or failed job from the database and continues from its last step.
 
-        Unlike execute_run this does not claim the job: it is a manual tool, and
-        it may restart a failed job, which the claim never allows.
+        Owner only. The ownership check comes before the status check, so a
+        stranger gets 404 and never learns whether the job is completed.
+        Unlike execute_run this does not claim the job: it is a manual tool,
+        and it may restart a failed job, which the claim never allows.
         """
-        job = await self.get_job(job_id)
+        job = await self._get_owned_job(job_id, user_sub)
         if job.status == JobStatus.COMPLETED:  # never run a finished job again
             raise ConflictError("Job already completed")
         dossier, final = await self._run_from_database(job_id)
         return {"job_id": job_id, "resumed_from": dossier.events[0]["seq"], "final_step": final}
 
-    async def get_job_result(self, job_id: UUID) -> JobResultResponse:
-        """The job plus its recommendations, read from the database with real product ids."""
-        job = await self.get_job(job_id)
+    async def get_job_result(self, job_id: UUID, user_sub: str) -> JobResultResponse:
+        """The job plus its recommendations, read from the database with real product ids. Owner only."""
+        job = await self._get_owned_job(job_id, user_sub)
         rows = await self.repository.get_recommendations(job_id)
         recs = [
             RecommendationResponse(

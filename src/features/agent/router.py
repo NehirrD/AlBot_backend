@@ -76,23 +76,23 @@ async def run_demo(body: RunRequest, user: CurrentUser = Depends(get_current_use
 @router.get("/jobs/{job_id}", response_model=JobResponse)
 async def get_job(job_id: UUID, user: CurrentUser = Depends(get_current_user),
                   facade: AgentFacade = Depends(get_agent_facade)):
-    return await facade.get_job(job_id)
+    return await facade.get_job(job_id, user.sub)
 
 
 @router.get("/jobs/{job_id}/events", response_model=list[JobEventResponse])
 async def get_job_events(job_id: UUID, user: CurrentUser = Depends(get_current_user),
                          facade: AgentFacade = Depends(get_agent_facade)):
-    return await facade.get_job_events(job_id)
+    return await facade.get_job_events(job_id, user.sub)
 
 
 @router.post("/jobs/{job_id}/resume")
 async def resume_job(job_id: UUID, user: CurrentUser = Depends(get_current_user),
                      facade: AgentFacade = Depends(get_agent_facade)):
-    """Rebuilds a crashed or failed job from the database and continues from its last step."""
-    return await facade.resume_job(job_id)
+    """Rebuilds a crashed or failed job from the database and continues from its last step. Owner only."""
+    return await facade.resume_job(job_id, user.sub)
 
 
 @router.get("/jobs/{job_id}/result", response_model=JobResultResponse)
 async def get_job_result(job_id: UUID, user: CurrentUser = Depends(get_current_user),
                          facade: AgentFacade = Depends(get_agent_facade)):
-    return await facade.get_job_result(job_id)
+    return await facade.get_job_result(job_id, user.sub)

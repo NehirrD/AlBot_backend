@@ -9,7 +9,7 @@ from features.agent.models import JobStatus
 from features.agent.pipelines.egress import EgressPipeline
 from features.agent.pipelines.guards.max_length import MaxLengthGuard
 from features.agent.pipelines.ingress import IngressPipeline
-
+from datetime import datetime, timezone
 
 class FakeJob:
     def __init__(self, job_id: UUID, session_id: UUID, status: JobStatus = JobStatus.QUEUED):
@@ -17,6 +17,11 @@ class FakeJob:
         self.session_id = session_id
         self.status = status
         self.last_error: str | None = None
+        # JobResponse fields, so HTTP tests can serialize a fake job
+        self.current_step = "plan"
+        self.replan_count = 0
+        self.started_at = datetime.now(timezone.utc)
+        self.finished_at = None
 
 
 class FakeRepository:
@@ -82,6 +87,12 @@ class FakeRepository:
         job.status = JobStatus.FAILED
         job.last_error = error
         return True
+
+    async def public_events(self, job_id: UUID) -> list:
+        return []
+
+    async def get_recommendations(self, job_id: UUID) -> list:
+        return []
 
 
 class FakeOrchestrator:
