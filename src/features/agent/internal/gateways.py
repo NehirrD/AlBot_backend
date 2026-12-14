@@ -1,93 +1,11 @@
 from dataclasses import dataclass
 from typing import Protocol
-import json
 
-from adapters.llm.dtos.llm_request_dto import LLMRequestDto, Message
-from adapters.llm.llm_base import BaseLLMAdapter
-from features.agent.internal.prompts import PLAN_SYSTEM_PROMPT, RANK_SYSTEM_PROMPT
-
-
-class LLMGateway(Protocol):
-    async def plan(self, query: str) -> dict: ...
-    async def rank(self, query: str, filters: dict, products: list[dict]) -> dict: ...
+from features.agent.internal.llm_client import LLMClient
 
 
 class DatasetGateway(Protocol):
     async def all(self) -> list[dict]: ...
-
-
-class _NonObjectJSONError(ValueError):
-    """Raised when valid JSON has a top-level value other than an object."""
-
-
-class RealLLM:
-    MAX_ATTEMPTS = 2
-    PLAN_MODEL = "albot-cheap"
-    RANK_MODEL = "albot-strong"
-    MAX_TOKENS = 4096
-
-    def __init__(self, adapter: BaseLLMAdapter):
-        self.adapter = adapter
-
-    async def plan(self, query: str) -> dict:
-        return await self._ask_json(
-            PLAN_SYSTEM_PROMPT,
-            query,
-            model=self.PLAN_MODEL,
-            temperature=0.2,
-        )
-
-    async def rank(self, query: str, filters: dict, products: list[dict]) -> dict:
-        payload = {
-            "user_request": query,
-            "requirements": filters.get("requirements", {}),
-            "candidates": products,
-        }
-        return await self._ask_json(
-            RANK_SYSTEM_PROMPT,
-            json.dumps(payload, ensure_ascii=False),
-            model=self.RANK_MODEL,
-            temperature=0.3,
-        )
-
-    async def _ask_json(
-        self, system_prompt: str, user_content: str, model: str, temperature: float
-    ) -> dict:
-        last_error: Exception | None = None
-        for _ in range(self.MAX_ATTEMPTS):
-            request = LLMRequestDto(
-                model=model,
-                messages=[
-                    Message(role="system", content=system_prompt),
-                    Message(role="user", content=user_content),
-                ],
-                temperature=temperature,
-                max_tokens=self.MAX_TOKENS,
-                response_format={"type": "json_object"},
-            )
-            response = await self.adapter.generate(request)
-            try:
-                return self._parse_json(response.content)
-            except (json.JSONDecodeError, _NonObjectJSONError) as error:
-                last_error = error
-        raise ValueError(
-            f"LLM geçerli JSON döndürmedi ({self.MAX_ATTEMPTS} deneme): {last_error}"
-        )
-
-    @staticmethod
-    # def _parse_json(text: str) -> dict:
-    #     start, end = text.find("{"), text.rfind("}")
-    #     if start == -1 or end <= start:
-    #         raise json.JSONDecodeError("JSON object not found", text, 0)
-    #     return json.loads(text[start : end + 1])
-
-    def _parse_json(text: str) -> dict:
-        result = json.loads(text)
-
-        if not isinstance(result, dict):
-            raise _NonObjectJSONError("LLM JSON yanıtı bir JSON object olmalıdır.")
-
-        return result
 
 
 class FakeDataset:
@@ -143,5 +61,5 @@ class FakeDataset:
 
 @dataclass
 class ContextToolBox:
-    llm: LLMGateway
+    llm: LLMClient
     dataset: DatasetGateway

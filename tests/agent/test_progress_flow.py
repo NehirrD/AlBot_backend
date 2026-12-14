@@ -14,9 +14,12 @@ from features.agent import registration
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.gateways import ContextToolBox, FakeDataset
+from features.agent.internal.llm_client import LLMResult
 from features.agent.internal.orchestrator import Orchestrator
 from features.agent.internal.run_output import RunOutput
 from features.agent.models import JobStatus
+from features.agent.dtos import SearchFilters
+from features.agent.steps.rank import RankResponse
 from features.agent.pipelines.guards.banned_words import WORD_MASK
 from features.agent.pipelines.guards.pii_masking import EMAIL_MASK
 from features.auth.dependencies import CurrentUser, get_current_user
@@ -27,13 +30,19 @@ from tests.agent.test_orchestrator_smoke import FakeLLM
 class LeakyLLM(FakeLLM):
     """Puts an e-mail address and a banned word into user-facing text."""
 
-    async def plan(self, query: str) -> dict:
-        raw = await super().plan(query)
-        raw["explanation"] = "Aptal soru değil, yaz: ali@example.com."
-        return raw
-
-    async def rank(self, query: str, filters: dict, products: list[dict]) -> dict:
-        return {"recommendations": [{"id": "2", "score": 90, "reason": "Satıcı: satici@example.com"}]}
+    async def ask_json(self, model, system, user, schema):
+        result = await super().ask_json(model, system, user, schema)
+        if schema is SearchFilters:
+            data = result.value.model_dump()
+            data["explanation"] = "Aptal soru değil, yaz: ali@example.com."
+            value = SearchFilters.model_validate(data)
+        elif schema is RankResponse:
+            value = RankResponse(recommendations=[
+                {"id": "2", "score": 90, "reason": "Satıcı: satici@example.com"}
+            ])
+        else:
+            raise AssertionError(f"Unexpected schema: {schema}")
+        return LLMResult(value=value, calls=result.calls)
 
 
 def run_orchestrator(bus: FakeProgressBus, log: list[str]) -> tuple[JournalRepository, Step]:

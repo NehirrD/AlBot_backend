@@ -132,11 +132,21 @@ class AgentRepository:
             return
         async with SessionLocal() as db:
             for e in new_events:
+                llm_metrics = e.get("data", {}) if e["kind"] == "llm_call" else {}
                 db.add(ContextLog(
                     session_id=dossier.session_id, job_id=dossier.job_id,
                     seq=e["seq"], kind=e["kind"], actor=e["actor"], step=e["step"],
                     replan_round=e["replan_round"], summary=e["summary"],
                     public_message=e["public_message"], data=e["data"],
+                    model=llm_metrics.get("model"),
+                    prompt_tokens=llm_metrics.get("prompt_tokens"),
+                    completion_tokens=llm_metrics.get("completion_tokens"),
+                    latency_ms=llm_metrics.get("duration_ms"),
+                    cost_usd=(
+                        Decimal(str(llm_metrics["cost_usd"]))
+                        if llm_metrics.get("cost_usd") is not None
+                        else None
+                    ),
                 ))
             await db.commit()
         dossier.saved = len(dossier.events)

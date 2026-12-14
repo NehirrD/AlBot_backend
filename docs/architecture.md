@@ -177,15 +177,15 @@ flowchart LR
 | Layer | Job | Knows about | Location |
 |---|---|---|---|
 | **Step** | One stage of the run. Owns its prompt. Reads and writes `RunState`. | `ctx`, category profile | `features/agent/steps/` |
-| **LLMClient** | Generic LLM access: `ask_json(...)`, `ask_text(...)`, model alias, retry, `llm_call` journal row. No prompts. | LLM adapter | `features/agent/internal/` (planned) |
+| **LLMClient** | Generic LLM access: `ask_json(...)`, `ask_text(...)`, model alias, JSON validation retry. No prompts or database access. | LLM adapter | `features/agent/internal/` |
 | **Tool** | A capability the LLM chooses and calls. Has a `name`, an LLM-facing `description` and an `args` schema. Composes adapters. | Adapters | `features/agent/tools/` |
 | **Adapter** | Technical client for one external service. No prompts, no business logic. Swapping a provider changes one adapter. | HTTP / SDK | `src/adapters/` |
 
 Tools: `web_search` first. Later `search_reviews`, `youtube_transcript`.
 
-### What is being removed
+### Previous design (historical)
 
-The old step-specific **gateway** puts prompts inside the LLM layer: `LLMGateway.plan()` and `LLMGateway.rank()` (class `RealLLM` in `features/agent/internal/gateways.py`, prompts in `internal/prompts.py`). Every new step would need a new gateway method. It is replaced by:
+The previous step-specific **gateway** put prompt operations inside the LLM layer: `LLMGateway.plan()` and `LLMGateway.rank()` (class `RealLLM` in `features/agent/internal/gateways.py`). It has been replaced by:
 
 - a generic `LLMClient` with `ask_json` / `ask_text`,
 - prompts that live in the step files,
@@ -193,7 +193,7 @@ The old step-specific **gateway** puts prompts inside the LLM layer: `LLMGateway
 
 ### ctx
 
-`ctx` is the object every step receives. It gives the step the LLM client, the tool box and the repository it may use. Today it is `ContextToolBox` (defined in `internal/gateways.py`) with two fields: `llm` (the gateway) and `dataset` (`FakeDataset`, six hard-coded laptops). The suggested new name is `StepContext`; the teammate doing the refactor makes the final choice.
+`ctx` is the object every step receives. It gives the step the LLM client, the tool box and the repository it may use. Today it is `ContextToolBox` (defined in `internal/gateways.py`) with two fields: `llm` (`LLMClient`) and `dataset` (`FakeDataset`, six hard-coded laptops).
 
 The tool side already exists separately: `internal/tool_box.py` has `ToolBox`, which looks up a tool by name, validates the LLM's arguments against the tool's `Args` model, and runs it with a timeout (default 20 s). It raises `UnknownToolError`, `InvalidToolArgsError` or `ToolTimeoutError`. `build_tool_box()` in `registration.py` creates it, but it is **not in `ctx` yet** and no step calls a tool. Tools reach adapters only through `ToolContext` (today one field: `searxng`).
 
@@ -208,7 +208,7 @@ The tool side already exists separately: `internal/tool_box.py` has `ToolBox`, w
 - `albot-strong` uses Groq GPT-OSS 120B, with Cerebras GPT-OSS 120B and DeepSeek Flash as fallbacks.
 - LiteLLM reads provider API keys from environment variables. The router uses `num_retries: 0`, `allowed_fails: 0` and a 60-second cooldown.
 
-**Current state:** the active config has `albot-cheap` and `albot-strong`; `albot-default` and NVIDIA are no longer used by the current configuration. The Python gateway selects the alias for each task, with `LITELLM_MODEL` as the adapter's default. `adapters/llm/llm_adapter.py` is an OpenAI-compatible client to the proxy.
+**Current state:** the active config has `albot-cheap` and `albot-strong`; `albot-default` and NVIDIA are no longer used by the current configuration. PLAN and RANK steps select their alias through `LLMClient`; `LITELLM_MODEL` remains the adapter's default. `adapters/llm/llm_adapter.py` is an OpenAI-compatible client to the proxy.
 
 **Historical note:** earlier versions used one alias, `albot-default`, pointing to an NVIDIA NIM model. This describes the previous setup, not the current configuration.
 
@@ -251,7 +251,8 @@ The target tree above **exists in code** (except `src/workers/` and `steps/resea
 | `internal/run_output.py`, `progress.py`, `progress_bus.py` | Real. Live progress: egress + publish, replay/live merge, Redis pub/sub (section 10). |
 | `internal/tool_box.py` | Real. Not in `ctx` yet (section 6). |
 | `internal/policy.py` | **Placeholder.** Only a docstring; budget and retry limits are not implemented. |
-| `internal/gateways.py`, `internal/prompts.py` | **Legacy.** `RealLLM`, `ContextToolBox`, `FakeDataset` and the laptop prompts. To be replaced by `LLMClient`, prompts in steps, and category profiles. |
+| `internal/llm_client.py` | Real. Generic LLM requests, JSON validation/retry, and per-call telemetry. |
+| `internal/gateways.py`, `internal/prompts.py` | Real. `ContextToolBox`, `DatasetGateway`, `FakeDataset`, and Agent prompt constants used by PLAN and RANK. |
 | `src/adapters/searxng/searxng_adapter.py` | Real. `SearxngAdapter.search(query, limit)` returns `SearchHit` models and raises `SearxngError`. |
 | `src/adapters/crawl4ai/` | Empty package. |
 | `src/workers/` | Does not exist. |

@@ -1,7 +1,23 @@
+import json
+
+from pydantic import BaseModel, Field
+
 from features.agent.internal.fsm import Step
+from features.agent.internal.llm_client import LLMCallMetrics
+from features.agent.internal.prompts import RANK_SYSTEM_PROMPT
 from features.agent.steps.base import BaseStep, StepResult
 
 TOP_N = 3  # kullanıcıya en fazla kaç öneri gösterilecek
+
+
+class RankedRecommendation(BaseModel):
+    id: str
+    score: float | None = None
+    reason: str = ""
+
+
+class RankResponse(BaseModel):
+    recommendations: list[RankedRecommendation] = Field(default_factory=list)
 
 
 class RankStep(BaseStep):
@@ -20,14 +36,28 @@ class RankStep(BaseStep):
 
         filters = context_dossier.get(Step.PLAN)["filters"]
         note = "ranked by LLM"
+        llm_calls: list[LLMCallMetrics] = []
         try:
-            raw = await context_tool_box.llm.rank(context_dossier.user_query, filters, products)
+            payload = {
+                "user_request": context_dossier.user_query,
+                "requirements": filters.get("requirements", {}),
+                "candidates": products,
+            }
+            result = await context_tool_box.llm.ask_json(
+                model="albot-strong",
+                system=RANK_SYSTEM_PROMPT,
+                user=json.dumps(payload, ensure_ascii=False),
+                schema=RankResponse,
+            )
+            llm_calls = result.calls
+            raw = result.value.model_dump(mode="json")
             recs = self._from_llm(raw, products)
             if not recs:
                 note = "LLM returned no usable ranking, fallback used"
         except Exception as error:  # LLM hatası job'ı düşürmesin
             recs = []
             note = f"LLM ranking failed ({error}), fallback used"
+            llm_calls = getattr(error, "calls", [])
 
         if not recs:
             recs = self._fallback(products)
@@ -36,6 +66,7 @@ class RankStep(BaseStep):
             data={"recommendations": recs},
             summary=f"{len(recs)} recommendations, {note}",
             public_message=f"İşte sana en uygun {len(recs)} laptop:",
+            llm_calls=llm_calls,
         )
 
     @staticmethod

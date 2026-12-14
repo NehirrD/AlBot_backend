@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.gateways import ContextToolBox
+from features.agent.internal.llm_client import LLMCallMetrics
 
 
 @dataclass
@@ -46,6 +47,7 @@ class StepResult:
     summary: str = ""  # short internal note for logs and admins
     public_message: str | None = None  # progress text shown to the user (None = nothing)
     next: Step | None = None  # None = follow DEFAULT_NEXT in internal/fsm.py
+    llm_calls: list[LLMCallMetrics] = field(default_factory=list)
 
 
 class BaseStep(ABC):

@@ -1,3 +1,5 @@
+from dataclasses import asdict
+
 from features.agent.steps.base import BaseStep
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import DEFAULT_NEXT, Step, check
@@ -48,6 +50,18 @@ class Orchestrator:
                          error=error, finished=True)
         return final
 
+    @staticmethod
+    def _record_llm_calls(dossier: ContextDossier, step: Step, calls) -> None:
+        for call in calls:
+            actor = f"llm_{call.model.removeprefix('albot-')}"
+            dossier.add(
+                "llm_call",
+                actor,
+                step,
+                summary="LLM request completed",
+                data=asdict(call),
+            )
+
     async def run(self, context_dossier: ContextDossier, start: Step | None = None) -> Step:
         if not context_dossier.events:
             context_dossier.add("user_message", "user", summary=context_dossier.user_query)
@@ -64,12 +78,14 @@ class Orchestrator:
             await self._save(context_dossier, step=current)
             try:
                 result = await step.run(context_dossier, self.context_tool_box)
+                self._record_llm_calls(context_dossier, current, result.llm_calls)
                 context_dossier.add("step_finished", "orchestrator", current,
                                     result.summary, result.public_message, result.data)
                 nxt = result.next or DEFAULT_NEXT[current]
                 check(current, nxt)  # FSM kontrolü
                 await self._save(context_dossier)
             except Exception as e:
+                self._record_llm_calls(context_dossier, current, getattr(e, "calls", []))
                 context_dossier.add("error", "orchestrator", current, summary=str(e))
                 return await self._finish(context_dossier, Step.FAILED, error=str(e))
             current = nxt
