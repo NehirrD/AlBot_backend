@@ -12,7 +12,7 @@ x-backend: &backend
     SEARXNG_URL: http://searxng:8080
     LITELLM_PROXY_URL: http://litellm:4000
     LITELLM_API_KEY: ${LITELLM_API_KEY:-}
-    LITELLM_MODEL: ${LITELLM_MODEL:-albot-default}
+    LITELLM_MODEL: ${LITELLM_MODEL:-albot-cheap}
   volumes:
     - ./src:/app/src
   restart: unless-stopped
@@ -65,8 +65,9 @@ services:
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
-      NVIDIA_API_KEY: ${NVIDIA_API_KEY}
-      NVIDIA_BASE_URL: ${NVIDIA_BASE_URL}
+      CEREBRAS_API_KEY: ${CEREBRAS_API_KEY}
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
       DATABASE_URL: "postgresql://${LITELLM_DB_USER}:${LITELLM_DB_PASSWORD}@db:5432/${LITELLM_DB_NAME}"
 
     volumes:

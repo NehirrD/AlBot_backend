@@ -41,16 +41,24 @@ class LLMAdapter(BaseLLMAdapter):
         try:
             params = {
                 "model": request.model or self.default_model,
-                "messages": [message.model_dump() for message in request.messages],
+                "messages": [
+                    message.model_dump(exclude_none=True)
+                    for message in request.messages
+                ],
                 "temperature": request.temperature,
                 "max_tokens": request.max_tokens,
             }
+
             optional_params = {
                 "top_p": request.top_p,
                 "stop": request.stop,
                 "presence_penalty": request.presence_penalty,
                 "frequency_penalty": request.frequency_penalty,
+                "tools": request.tools,
+                "tool_choice": request.tool_choice,
+                "response_format": request.response_format,
             }
+
             params.update(
                 {
                     key: value
@@ -58,6 +66,7 @@ class LLMAdapter(BaseLLMAdapter):
                     if value is not None
                 }
             )
+
             response = await self.client.chat.completions.create(**params)
 
             if not response.choices:
@@ -66,27 +75,40 @@ class LLMAdapter(BaseLLMAdapter):
             choice = response.choices[0]
             content = choice.message.content
 
-            if not isinstance(content, str) or not content.strip():
+            if content is not None and not isinstance(content, str):
+                raise LLMResponseError("LLM returned an invalid content format.")
+
+            content = content or ""
+
+            raw_tool_calls = choice.message.tool_calls or []
+            tool_calls = [
+                call.model_dump(mode="json")
+                if hasattr(call, "model_dump")
+                else call
+                for call in raw_tool_calls
+            ]
+
+            if not content.strip() and not tool_calls:
                 raise LLMResponseError("LLM returned an empty or invalid response.")
+
+            usage = response.usage
+            completion_details = (
+                getattr(usage, "completion_tokens_details", None) if usage else None
+            )
 
             return LLMResponseDto(
                 content=content,
                 model=response.model,
                 finish_reason=choice.finish_reason,
-                prompt_tokens=response.usage.prompt_tokens if response.usage else None,
-                completion_tokens=(
-                    response.usage.completion_tokens if response.usage else None
-                ),
+                tool_calls=tool_calls or None,
+                prompt_tokens=usage.prompt_tokens if usage else None,
+                completion_tokens=usage.completion_tokens if usage else None,
                 reasoning_tokens=(
-                    getattr(
-                        response.usage.completion_tokens_details,
-                        "reasoning_tokens",
-                        None,
-                    )
-                    if response.usage and response.usage.completion_tokens_details
+                    getattr(completion_details, "reasoning_tokens", None)
+                    if completion_details
                     else None
                 ),
-                total_tokens=response.usage.total_tokens if response.usage else None,
+                total_tokens=usage.total_tokens if usage else None,
             )
 
         except LLMResponseError:
