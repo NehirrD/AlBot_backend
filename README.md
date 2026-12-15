@@ -106,6 +106,20 @@ The response has `final_step` (`done` when everything worked), `recommendations`
 
 Try `render laptop` too: without "uygun fiyat" there is no price limit, so three laptops pass the filter.
 
+## Code style
+
+We use [Ruff](https://docs.astral.sh/ruff/) as the linter and the formatter. It replaces flake8, isort, pyupgrade and black with one fast tool. The settings are in `pyproject.toml` under `[tool.ruff]` (Python 3.12, line length 100).
+
+| Command | What it does |
+|---|---|
+| `poetry run poe lint` | Check the code for problems |
+| `poetry run poe lint-fix` | Fix the problems Ruff can fix by itself |
+| `poetry run poe format` | Format the code |
+| `poetry run poe format-check` | Show which files would be formatted, change nothing |
+
+In VS Code, install the recommended Ruff extension (`.vscode/extensions.json`). It formats and sorts imports when you save a file.
+
+The existing code is not formatted yet. To avoid merge conflicts, one full `format` and `lint-fix` run will happen after the open branches are merged. Until then, do not reformat files you are not changing.
 
 ## Project layout (short)
 
