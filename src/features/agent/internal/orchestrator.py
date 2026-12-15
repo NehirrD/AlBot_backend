@@ -24,28 +24,27 @@ class Orchestrator:
             return
         new_events = dossier.events[dossier.saved:]
         if self.output is not None:
-            await self.output.check_events(new_events)  # 1. egress, before anything is stored
-        await self.repository.flush_events(dossier)  # 2. journal (source of truth)
-        await self.repository.update_run(
-            dossier.run_id,
+            await self.output.check_events(new_events)
+        await self.repository.save_checkpoint(
+            dossier,
             current_step=step.value if step else None,
             status=status, last_error=error, finished=finished,
-            snapshot=dossier.state.to_dict(),
         )
         if self.output is not None:
-            # 3. live fan-out, after the run row is updated: a client that gets
-            # "result" and fetches the result at once already sees "completed".
             await self.output.publish(dossier.run_id, new_events)
 
     async def _finish(self, dossier: ContextDossier, final: Step, error: str | None = None) -> Step:
-        """Writes the terminal journal event (it closes the SSE stream) and marks the run finished."""
+        """Terminal olayı yazar ve run'ı bitirir. Hata durumu status'ta durur, current_step ezilmez."""
         done = final == Step.DONE
         if done:
+            dossier.state.current_step = Step.DONE
             dossier.add(RUN_COMPLETED, "orchestrator", final)
         else:
+            # state.current_step'e dokunulmaz: resume hatanın olduğu adımdan devam eder
             dossier.add(RUN_FAILED, "orchestrator", final, summary=error or "",
                         public_message=DEFAULT_FAILED_REASON)
-        await self._save(dossier, step=final,
+        await self._save(dossier,
+                         step=Step.DONE if done else None,  # FAILED'da current_step yazılmaz
                          status=RunStatus.COMPLETED if done else RunStatus.FAILED,
                          error=error, finished=True)
         return final
@@ -68,8 +67,9 @@ class Orchestrator:
                                     result.summary, result.public_message, result.data)
                 nxt = result.next or DEFAULT_NEXT[current]
                 check(current, nxt)
-                context_dossier.state.current_step = nxt  # resume bir sonraki adımdan devam eder
-                await self._save(context_dossier)
+                context_dossier.state.current_step = nxt
+                # step_finished + snapshot + current_step=nxt tek commit
+                await self._save(context_dossier, step=nxt)
             except Exception as e:
                 context_dossier.add("error", "orchestrator", current, summary=str(e))
                 return await self._finish(context_dossier, Step.FAILED, error=str(e))

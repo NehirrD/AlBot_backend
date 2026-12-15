@@ -126,24 +126,10 @@ class AgentRepository:
             await db.commit()
             return changed
 
-    async def flush_events(self, dossier: ContextDossier) -> None:
-        new_events = dossier.events[dossier.saved:]
-        if not new_events:
-            return
-        async with SessionLocal() as db:
-            for e in new_events:
-                db.add(ContextLog(
-                    session_id=dossier.session_id, run_id=dossier.run_id,
-                    seq=e["seq"], kind=e["kind"], actor=e["actor"], step=e["step"],
-                    replan_round=e["replan_round"], summary=e["summary"],
-                    public_message=e["public_message"], data=e["data"],
-                ))
-            await db.commit()
-        dossier.saved = len(dossier.events)
-
-    async def update_run(self, run_id: UUID, *, current_step: str | None = None,
-                         status: RunStatus | None = None, last_error: str | None = None,
-                         finished: bool = False, snapshot: dict | None = None) -> None:
+    @staticmethod
+    def _run_values(*, current_step: str | None, status: RunStatus | None,
+                    last_error: str | None, finished: bool,
+                    snapshot: dict | None) -> dict:
         values: dict = {}
         if current_step is not None:
             values["current_step"] = current_step
@@ -155,11 +141,36 @@ class AgentRepository:
             values["finished_at"] = func.now()
         if snapshot is not None:
             values["context_snapshot"] = snapshot
-        if not values:
-            return
+        return values
+
+    async def save_checkpoint(self, dossier: ContextDossier, *,
+                              current_step: str | None = None,
+                              status: RunStatus | None = None,
+                              last_error: str | None = None,
+                              finished: bool = False) -> None:
+        """Yeni journal olaylarını ve run satırını TEK session, TEK transaction, TEK commit'te yazar.
+        Ortada çökme olursa ya ikisi birden yazılır ya hiçbiri.
+        dossier.saved sadece commit başarılı olduktan sonra ilerler.
+        """
+        new_events = dossier.events[dossier.saved:]
+        values = self._run_values(
+            current_step=current_step, status=status, last_error=last_error,
+            finished=finished, snapshot=dossier.state.to_dict(),
+        )
         async with SessionLocal() as db:
-            await db.execute(update(AgentRun).where(AgentRun.id == run_id).values(**values))
-            await db.commit()
+            async with db.begin():
+                for e in new_events:
+                    db.add(ContextLog(
+                        session_id=dossier.session_id, run_id=dossier.run_id,
+                        seq=e["seq"], kind=e["kind"], actor=e["actor"], step=e["step"],
+                        replan_round=e["replan_round"], summary=e["summary"],
+                        public_message=e["public_message"], data=e["data"],
+                    ))
+                await db.execute(
+                    update(AgentRun).where(AgentRun.id == dossier.run_id).values(**values)
+                    .execution_options(synchronize_session=False)
+                )
+        dossier.saved = len(dossier.events)
 
     async def get_run(self, run_id: UUID) -> AgentRun | None:
         async with SessionLocal() as db:

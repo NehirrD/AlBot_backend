@@ -68,4 +68,56 @@ def test_resume_continues_from_snapshot_step():
 
     started = [e["step"] for e in dossier.events if e["kind"] == "step_started"]
     assert final == Step.DONE
-    assert started == ["validate", "rank"]  # plan ve collect tekrar çalışmadı
+    assert started == ["validate", "rank"]
+
+class FailingLLM(FakeLLM):
+    async def plan(self, query: str) -> dict:
+        raise RuntimeError("llm down")
+
+
+class FakeRepository:
+    """save_checkpoint çağrılarını kaydeder."""
+
+    def __init__(self):
+        self.checkpoints: list[dict] = []
+
+    async def save_checkpoint(self, dossier, *, current_step=None, status=None,
+                              last_error=None, finished=False):
+        self.checkpoints.append({
+            "events": [e["kind"] for e in dossier.events[dossier.saved:]],
+            "current_step": current_step, "status": status,
+            "snapshot_step": dossier.state.current_step,
+        })
+        dossier.saved = len(dossier.events)
+
+    async def save_recommendations(self, run_id, recs):
+        pass
+
+
+def _orchestrator_with(repo, llm) -> Orchestrator:
+    steps = [PlanStep(), CollectStep(), ValidateStep(), RankStep()]
+    return Orchestrator(steps, StepContext(llm=llm, dataset=FakeDataset()), repository=repo)
+
+
+def test_failure_keeps_current_step_and_sets_status():
+    repo = FakeRepository()
+    dossier = _dossier()
+
+    final = asyncio.run(_orchestrator_with(repo, FailingLLM()).run(dossier))
+
+    last = repo.checkpoints[-1]
+    assert final == Step.FAILED
+    assert last["status"].value == "failed"
+    assert last["current_step"] is None
+    assert last["snapshot_step"] == Step.PLAN
+    assert last["events"] == ["error", "run_failed"]
+
+
+def test_step_finish_advances_current_step_in_same_checkpoint():
+    repo = FakeRepository()
+    dossier = _dossier()
+
+    asyncio.run(_orchestrator_with(repo, FakeLLM()).run(dossier))
+
+    plan_done = next(c for c in repo.checkpoints if "step_finished" in c["events"])
+    assert plan_done["current_step"] == "collect"
