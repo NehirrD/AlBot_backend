@@ -94,6 +94,9 @@ class FakeRepository:
     async def get_recommendations(self, run_id: UUID) -> list:
         return []
 
+    async def save_checkpoint(self, dossier: ContextDossier, **values) -> None:
+        dossier.saved = len(dossier.events)
+
 
 class FakeOrchestrator:
     """Records the runs it was asked to execute. Can be told to raise instead."""
@@ -157,15 +160,12 @@ class JournalRepository:
         self.updates: list[dict] = []
         self.recommendations: list[dict] = []
 
-    async def flush_events(self, dossier: ContextDossier) -> None:
-        new_events = dossier.events[dossier.saved:]
-        for event in new_events:
+    async def save_checkpoint(self, dossier: ContextDossier, **values) -> None:
+        for event in dossier.events[dossier.saved:]:
             self.log.append(f"journal:{event['seq']}")
             self.journal.append(dict(event))
-        dossier.saved = len(dossier.events)
-
-    async def update_run(self, run_id: UUID, **values) -> None:
         self.updates.append(values)
+        dossier.saved = len(dossier.events)
 
     async def save_recommendations(self, run_id: UUID, recs: list[dict]) -> None:
         self.recommendations = recs

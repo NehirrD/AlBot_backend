@@ -192,7 +192,14 @@ class AgentFacade:
         job = await self._get_owned_run(run_id, user_sub)
         if job.status == RunStatus.COMPLETED:  # never run a finished job again
             raise ConflictError("Run already completed")
-        dossier, final = await self._run_from_database(run_id)
+        dossier = await self.repository.load_dossier(run_id)
+        if dossier is None:
+            raise NotFoundError("Run not found")
+        # Journal'ın sonu artık eski "failed" olmaz, yeni bağlanan SSE kapanmaz.
+        dossier.add("run_resumed", "orchestrator", dossier.state.current_step,
+                    public_message="Arama yeniden başlatıldı.")
+        await self.repository.save_checkpoint(dossier, status=RunStatus.RUNNING)
+        final = await self.orchestrator.run(dossier)
         return {"run_id": run_id, "resumed_from": dossier.events[0]["seq"], "final_step": final}
 
     async def get_run_result(self, run_id: UUID, user_sub: str) -> RunResultResponse:

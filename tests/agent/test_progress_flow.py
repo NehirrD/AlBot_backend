@@ -22,7 +22,7 @@ from features.agent.pipelines.guards.pii_masking import EMAIL_MASK
 from features.auth.dependencies import CurrentUser, get_current_user
 from tests.agent.fakes import FakeProgressBus, FakeRepository, JournalRepository, make_facade
 from tests.agent.test_orchestrator_smoke import FakeLLM
-
+from features.agent.internal.progress import replay_then_live
 
 class LeakyLLM(FakeLLM):
     """Puts an e-mail address and a banned word into user-facing text."""
@@ -157,3 +157,32 @@ def test_sse_endpoint_replays_a_finished_run_and_closes():
         f'id: 5\nevent: result\ndata: {{"run_id": "{run_id}"}}\n\n'
     )
     assert missing.status_code == 404
+
+    def test_old_failed_event_does_not_close_a_restarted_run():
+        replay = [
+            {"seq": 2, "event": "progress", "data": {}},
+            {"seq": 3, "event": "failed", "data": {}},
+            {"seq": 4, "event": "progress", "data": {}},  # run_resumed
+        ]
+
+        async def live():
+            yield {"seq": 5, "event": "result", "data": {}}
+
+        async def collect():
+            return [e async for e in replay_then_live(replay, live(), 0, False)]
+
+        assert [e["seq"] for e in asyncio.run(collect())] == [2, 4, 5]
+
+    def test_failed_event_at_the_end_still_closes_the_stream():
+        replay = [
+            {"seq": 2, "event": "progress", "data": {}},
+            {"seq": 3, "event": "failed", "data": {}},
+        ]
+
+        async def live():
+            yield {"seq": 9, "event": "progress", "data": {}}
+
+        async def collect():
+            return [e async for e in replay_then_live(replay, live(), 0, True)]
+
+        assert [e["seq"] for e in asyncio.run(collect())] == [2, 3]
