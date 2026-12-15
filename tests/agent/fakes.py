@@ -105,7 +105,8 @@ class FakeOrchestrator:
         self.error = error
         self.ran: list[UUID] = []
 
-    async def run(self, dossier: ContextDossier, start: Step | None = None) -> Step:
+    async def run(self, dossier: ContextDossier, start: Step | None = None,
+                  after_step=None) -> Step:
         if self.error is not None:
             raise self.error
         self.ran.append(dossier.run_id)

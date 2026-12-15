@@ -91,6 +91,25 @@ class AgentRepository:
             await db.commit()
             return claimed
 
+    @staticmethod
+    def renew_statement(run_id: UUID, worker_id: str, lease_seconds: int) -> Update:
+        return (
+            update(AgentRun)
+            .where(AgentRun.id == run_id, AgentRun.claimed_by == worker_id,
+                   AgentRun.status == RunStatus.RUNNING)
+            .values(lease_until=func.now() + timedelta(seconds=lease_seconds))
+            .returning(AgentRun.id)
+            .execution_options(synchronize_session=False)
+        )
+
+    async def renew_lease(self, run_id: UUID, worker_id: str, lease_seconds: int) -> bool:
+        """Lease'i şimdiden itibaren lease_seconds kadar uzatır. True = uzatıldı."""
+        async with SessionLocal() as db:
+            result = await db.execute(self.renew_statement(run_id, worker_id, lease_seconds))
+            renewed = result.scalar_one_or_none() is not None
+            await db.commit()
+            return renewed
+
     async def release_claim(self, run_id: UUID, worker_id: str) -> None:
         """Ends this worker's lease now, so a redelivered message can claim the job again.
 

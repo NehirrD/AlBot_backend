@@ -1,4 +1,4 @@
-# Architecture
+**# Architecture
 
 This document describes how the Albot backend is organized and why. Table details live in `database.md`. The HTTP contract for the frontend lives in `api-contract.md`.
 
@@ -78,7 +78,7 @@ RabbitMQ may deliver the same message twice (worker crash, network drop, requeue
 
    ```sql
    UPDATE agent_runs
-   SET status = 'running', lease_until = now() + interval '2 minutes', claimed_by = :worker_id
+   SET status = 'running', lease_until = now() + interval '5 minutes', claimed_by = :worker_id
    WHERE id = :run_id
      AND (status = 'queued' OR (status = 'running' AND lease_until < now()))
    RETURNING id;
@@ -518,4 +518,4 @@ The tool layer has its own errors (`ToolError` and subclasses in `internal/tool_
 7. Redis progress + SSE endpoint (**done**, under `/agent/runs/{id}/events`), remaining `/api/runs` endpoints per `api-contract.md`.
 8. Laptop category profile, then the `web_search` tool and real COLLECT. **Profile and `web_search` built; wiring them into the steps and real COLLECT remain.**
 9. Re-plan limit, budget cap, then RESEARCH with the 8-tool-call limit.
-10. Furniture and clothing profiles.
+10. Furniture and clothing profiles.**

@@ -121,3 +121,13 @@ def test_step_finish_advances_current_step_in_same_checkpoint():
 
     plan_done = next(c for c in repo.checkpoints if "step_finished" in c["events"])
     assert plan_done["current_step"] == "collect"
+
+def test_after_step_callback_runs_once_per_finished_step():
+    calls = []
+
+    async def renew():
+        calls.append(1)
+
+    asyncio.run(_orchestrator().run(_dossier(), after_step=renew))
+
+    assert len(calls) == 4  # plan, collect, validate, rank

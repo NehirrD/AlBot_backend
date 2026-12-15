@@ -6,7 +6,7 @@ from features.agent.internal.progress import DEFAULT_FAILED_REASON, RUN_COMPLETE
 from features.agent.internal.run_output import RunOutput
 from features.agent.models import RunStatus
 from features.agent.internal.run_state import RunState
-
+from collections.abc import Awaitable, Callable
 
 class Orchestrator:
     def __init__(self, steps: list[BaseStep], ctx: StepContext,
@@ -49,7 +49,8 @@ class Orchestrator:
                          error=error, finished=True)
         return final
 
-    async def run(self, context_dossier: ContextDossier, start: Step | None = None) -> Step:
+    async def run(self, context_dossier: ContextDossier, start: Step | None = None,
+                  after_step: Callable[[], Awaitable[object]] | None = None) -> Step:
         if not context_dossier.events:
             context_dossier.add("user_message", "user", summary=context_dossier.user_query)
         await self._save(context_dossier, status=RunStatus.RUNNING)
@@ -73,6 +74,8 @@ class Orchestrator:
             except Exception as e:
                 context_dossier.add("error", "orchestrator", current, summary=str(e))
                 return await self._finish(context_dossier, Step.FAILED, error=str(e))
+            if after_step is not None:
+                await after_step()  # adım bitti ve kaydedildi -> lease'i yenile
             current = nxt
 
         if current == Step.DONE and self.repository is not None:
