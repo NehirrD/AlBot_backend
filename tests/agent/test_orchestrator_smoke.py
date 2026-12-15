@@ -31,6 +31,9 @@ class FakeLLM:
             {"id": "1", "score": 80, "reason": "Cheaper RTX 3050."},
         ]}
 
+    async def replan(self, query: str, filters: dict, passed: int, total: int) -> dict:
+        return await FakeLLM.plan(self, query)
+
 
 def _dossier() -> ContextDossier:
     return ContextDossier(run_id=uuid4(), session_id=uuid4(),
@@ -170,3 +173,61 @@ def test_cost_cap_blocks_replanning_at_once():
     assert final == Step.DONE
     assert len(plans) == 1
     assert dossier.state.replan_count == 0
+
+    class StrictThenLooseLLM(FakeLLM):
+        """İlk plan fazla katı (hiçbir ürün geçmez), yeniden plan gevşek."""
+
+        def __init__(self):
+            self.replan_calls: list[tuple[dict, int, int]] = []
+
+        async def plan(self, query: str) -> dict:
+            raw = await super().plan(query)
+            raw["requirements"] = {"min_ram_gb": 32, "gpu": "dedicated"}
+            return raw
+
+        async def replan(self, query: str, filters: dict, passed: int, total: int) -> dict:
+            self.replan_calls.append((filters, passed, total))
+            return await super().replan(query, filters, passed, total)
+
+    def test_too_few_valid_products_triggers_one_replan_with_looser_filters():
+        llm = StrictThenLooseLLM()
+        dossier = _dossier()
+        steps = [PlanStep(), CollectStep(), ValidateStep(), RankStep()]
+        orchestrator = Orchestrator(steps, StepContext(llm=llm, dataset=FakeDataset()), repository=None)
+
+        final = asyncio.run(orchestrator.run(dossier))
+
+        plans = [e for e in dossier.events if e["kind"] == "step_started" and e["step"] == "plan"]
+        [(old_filters, passed, total)] = llm.replan_calls
+        assert final == Step.DONE
+        assert len(plans) == 2
+        assert dossier.state.replan_count == 1
+        assert old_filters["requirements"]["min_ram_gb"] == 32  # LLM eski filtreleri gördü
+        assert (passed, total) == (0, 6)
+        assert sorted(dossier.state.valid_ids) == ["1", "2"]  # gevşetilen filtreyle 2 ürün geçti
+        assert not any(e["kind"] == "limit_reached" for e in dossier.events)
+
+    def _validate_dossier(min_ram: int) -> ContextDossier:
+        dossier = _dossier()
+        dossier.state = RunState(
+            current_step=Step.VALIDATE,
+            filters={"use_case": "gaming",
+                     "requirements": {"min_ram_gb": min_ram, "gpu": "dedicated"},
+                     "max_price": 50000},
+            product_ids=["1", "2", "3", "4", "5", "6"],
+        )
+        return dossier
+
+    def test_validate_asks_for_replan_when_fewer_than_two_products_pass():
+        ctx = StepContext(llm=FakeLLM(), dataset=FakeDataset())
+
+        result = asyncio.run(ValidateStep().run(_validate_dossier(min_ram=32), ctx))
+
+        assert result.next == Step.PLAN
+
+    def test_validate_goes_on_to_rank_when_two_products_pass():
+        ctx = StepContext(llm=FakeLLM(), dataset=FakeDataset())
+
+        result = asyncio.run(ValidateStep().run(_validate_dossier(min_ram=16), ctx))
+
+        assert result.next is None

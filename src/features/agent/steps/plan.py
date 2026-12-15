@@ -7,18 +7,29 @@ class PlanStep(BaseStep):
     name = Step.PLAN
 
     async def run(self, context_dossier, ctx):
-        raw = await ctx.llm.plan(context_dossier.user_query)
-        # SearchFilters(**raw) LLM cevabını doğrular. Fazla alanları yok sayar, tip hatası varsa hata verir
+        state = context_dossier.state
+        # round > 1 ve önceki filtreler varsa bu bir yeniden planlama turudur
+        replanning = state.round > 1 and state.filters is not None
+        if replanning:
+            raw = await ctx.llm.replan(
+                context_dossier.user_query, state.filters,
+                len(state.valid_ids), len(state.product_ids),
+            )
+        else:
+            raw = await ctx.llm.plan(context_dossier.user_query)
         filters = SearchFilters(**raw)
-        context_dossier.state.filters = filters.model_dump(mode="json")
+        state.filters = filters.model_dump(mode="json")
 
-        message = "İsteğini analiz ettim"
+        if replanning:
+            message = "Yeterince uygun laptop çıkmadı, kriterleri yeniden değerlendirdim"
+        else:
+            message = "İsteğini analiz ettim"
         if filters.explanation:
             message += f": {filters.explanation}"
         message += " Uygun laptopları arıyorum..."
 
         return StepResult(
-            data={"filters": context_dossier.state.filters},
+            data={"filters": state.filters, "replan": replanning},
             summary=f"use_case={filters.use_case}, requirements={filters.requirements}, max_price={filters.max_price}",
             public_message=message,
         )

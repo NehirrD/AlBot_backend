@@ -1,6 +1,6 @@
 from features.agent.internal.fsm import Step
 from features.agent.steps.base import BaseStep, StepResult
-
+MIN_VALID_PRODUCTS = 2  # bunun altında PLAN'a dönülüp kriterler yeniden değerlendirilir
 
 class ValidateStep(BaseStep):
     name = Step.VALIDATE
@@ -25,12 +25,14 @@ class ValidateStep(BaseStep):
 
         state.valid_ids = [str(p["id"]) for p in valid]
 
-        if valid:
-            message = f"{len(valid)} laptop kriterlerine uyuyor, en uygun olanları sıralıyorum..."
+        too_few = len(valid) < MIN_VALID_PRODUCTS
+        if too_few:
+            message = f"Kriterlerine uyan yalnızca {len(valid)} laptop var."
         else:
-            message = "Kriterlerine uyan laptop bulamadım."
+            message = f"{len(valid)} laptop kriterlerine uyuyor, en uygun olanları sıralıyorum..."
         return StepResult(
             data={"passed": len(valid), "total": len(products)},
             summary=f"{len(valid)} of {len(products)} products passed",
             public_message=message,
+            next=Step.PLAN if too_few else None,
         )

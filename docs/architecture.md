@@ -429,9 +429,8 @@ For each step the orchestrator: writes `step_started`, runs the step, writes `st
 | Part | Status |
 |---|---|
 | PLAN, COLLECT, VALIDATE, RANK and the linear path | Implemented (COLLECT uses fake data) |
-| `VALIDATE -> PLAN` transition allowed in the table | Implemented, but no step returns it |
-| Re-plan limit (2 rounds) | Planned |
-| Re-plan limit (2 rounds) | Implemented in the orchestrator (no step returns `VALIDATE -> PLAN` yet) |
+| `VALIDATE -> PLAN` re-planning | Implemented. `ValidateStep` asks for it when fewer than 2 products pass; `PlanStep` then calls `llm.replan` to loosen the requirements (the budget is never changed) |
+| Re-plan limit (2 rounds) | Implemented in the orchestrator (`RunPolicy`) |
 | `RESEARCH` step, `Step.RESEARCH`, tool-call limit (8) | Planned (the limit exists in `RunPolicy.tool_call_blocked`; `Step.RESEARCH` is not in the enum; `steps/research.py` does not exist) |
 | Budget cap and jump to RANK | Implemented for the re-plan loop; nothing adds to `cost_usd` yet (comes with the `LLMClient`) |
 
