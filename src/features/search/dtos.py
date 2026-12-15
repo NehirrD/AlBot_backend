@@ -8,7 +8,7 @@ class SearchQueryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     session_id: UUID
-    job_id: UUID | None = None
+    run_id: UUID | None = None
     message_id: UUID | None = None
     raw_query: str
     extracted_filters: dict[str, Any] | None = None
@@ -20,7 +20,7 @@ class SearchQueryResponse(BaseModel):
 class CrawledPageResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
-    job_id: UUID
+    run_id: UUID
     source: str
     url: str
     http_status: int | None = None

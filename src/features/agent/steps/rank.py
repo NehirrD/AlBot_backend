@@ -7,7 +7,7 @@ TOP_N = 3  # kullanıcıya en fazla kaç öneri gösterilecek
 class RankStep(BaseStep):
     name = Step.RANK
 
-    async def run(self, context_dossier, context_tool_box):
+    async def run(self, context_dossier, ctx):
         products = context_dossier.get(Step.VALIDATE)["products"]
 
         # Elde ürün yoksa LLM'e sormanın anlamı yok
@@ -21,7 +21,7 @@ class RankStep(BaseStep):
         filters = context_dossier.get(Step.PLAN)["filters"]
         note = "ranked by LLM"
         try:
-            raw = await context_tool_box.llm.rank(context_dossier.user_query, filters, products)
+            raw = await ctx.llm.rank(context_dossier.user_query, filters, products)
             recs = self._from_llm(raw, products)
             if not recs:
                 note = "LLM returned no usable ranking, fallback used"

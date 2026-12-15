@@ -3,7 +3,7 @@ from typing import Any
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from core.dtos import JsonDecimal
-from features.agent.models import JobStatus
+from features.agent.models import RunStatus
 from features.catalog.dtos import ProductResponse
 
 #users message: input
@@ -21,15 +21,15 @@ class StartRunResponse(BaseModel):
     """202 body of POST /agent/runs: the run is queued, not finished."""
     run_id: UUID
     session_id: UUID
-    status: JobStatus
+    status: RunStatus
 
 # Responses (users):
 
-class JobResponse(BaseModel):
+class RunResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     session_id: UUID
-    status: JobStatus
+    status: RunStatus
     current_step: str  # plan | collect | validate | research | rank | done | failed
     replan_count: int
     started_at: datetime
@@ -45,7 +45,7 @@ class RecommendationResponse(BaseModel):
 
 
 #Finished job response with 3 - 5 product list
-class JobResultResponse(JobResponse):
+class RunResultResponse(RunResponse):
     recommendations: list[RecommendationResponse] = []
 
 
@@ -53,28 +53,12 @@ class JobResultResponse(JobResponse):
 # Responses (admin only):
 
 #job view w cost and errors
-class AdminJobResponse(JobResponse):
+class AdminRunResponse(RunResponse):
     trigger_message_id: UUID | None = None
     tool_call_count: int
     cost_usd: JsonDecimal
     last_error: str | None = None
     updated_at: datetime
-
-#Trace of one agent step
-#Helps admins to see why it recommened this product
-class AdminAgentStepResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: UUID
-    step_number: int
-    step: str
-    input_context: dict[str, Any] | None = None  #what the LLM was shown
-    output: dict[str, Any] | None = None  #what the LLM answered
-    model: str | None = None  #cheap or strong model
-    prompt_tokens: int | None = None
-    completion_tokens: int | None = None
-    latency_ms: int | None = None
-    error: str | None = None
-    created_at: datetime
 
 
 class SearchFilters(BaseModel):
@@ -87,7 +71,7 @@ class SearchFilters(BaseModel):
     requirements: dict[str, Any] = Field(default_factory=dict)
 
 
-class JobEventResponse(BaseModel):
+class RunEventResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     seq: int
     step: str | None = None

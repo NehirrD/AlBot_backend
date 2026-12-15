@@ -3,7 +3,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from core.dtos import JsonDecimal
-from features.agent.models import JobStatus
+from features.agent.models import RunStatus
 from features.chat.models import MessageRole, SessionStatus
 
 
@@ -65,7 +65,7 @@ class RecommendationCard(BaseModel):
 #albot message that contains the 3-5 recommended products
 class RecommendationsContent(BaseModel):
     type: Literal["recommendations"] = "recommendations"
-    job_id: UUID
+    run_id: UUID
     text: str | None = None
     items: list[RecommendationCard]
 
@@ -86,7 +86,7 @@ class ChatMessageCreateRequest(BaseModel):
 #answer to a message
 class ChatMessageCreateResponse(BaseModel):
     message_id: UUID
-    job_id: UUID
+    run_id: UUID
     session_id: UUID
 
 # one message in chat
@@ -116,7 +116,7 @@ class ProgressEvent(BaseModel):
     created_at: datetime
 
 #last event of a job
-class JobDoneEvent(BaseModel):
-    job_id: UUID
-    status: JobStatus
+class RunDoneEvent(BaseModel):
+    run_id: UUID
+    status: RunStatus
     message_id: UUID | None = None

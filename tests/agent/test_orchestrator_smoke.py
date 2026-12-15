@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
-from features.agent.internal.gateways import ContextToolBox, FakeDataset
+from features.agent.internal.gateways import StepContext, FakeDataset
 from features.agent.internal.orchestrator import Orchestrator
 from features.agent.steps.collect import CollectStep
 from features.agent.steps.plan import PlanStep
@@ -32,13 +32,13 @@ class FakeLLM:
 
 
 def _dossier() -> ContextDossier:
-    return ContextDossier(job_id=uuid4(), session_id=uuid4(),
+    return ContextDossier(run_id=uuid4(), session_id=uuid4(),
                           user_query="gaming laptop under 50000 TL")
 
 
 def _orchestrator() -> Orchestrator:
     steps = [PlanStep(), CollectStep(), ValidateStep(), RankStep()]
-    toolbox = ContextToolBox(llm=FakeLLM(), dataset=FakeDataset())
+    toolbox = StepContext(llm=FakeLLM(), dataset=FakeDataset())
     return Orchestrator(steps, toolbox, repository=None)
 
 

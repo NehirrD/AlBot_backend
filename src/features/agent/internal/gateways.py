@@ -142,6 +142,6 @@ class FakeDataset:
 
 
 @dataclass
-class ContextToolBox:
+class StepContext:
     llm: LLMGateway
     dataset: DatasetGateway

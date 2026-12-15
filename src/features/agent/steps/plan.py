@@ -6,8 +6,8 @@ from features.agent.steps.base import BaseStep, StepResult
 class PlanStep(BaseStep):
     name = Step.PLAN
 
-    async def run(self, context_dossier, context_tool_box):
-        raw = await context_tool_box.llm.plan(context_dossier.user_query)
+    async def run(self, context_dossier, ctx):
+        raw = await ctx.llm.plan(context_dossier.user_query)
         # SearchFilters(**raw) LLM cevabını doğrular. Fazla alanları yok sayar, tip hatası varsa hata verir
         filters = SearchFilters(**raw)
 

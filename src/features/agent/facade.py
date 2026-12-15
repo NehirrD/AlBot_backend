@@ -10,14 +10,14 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from core.exceptions import ConflictError, NotFoundError, ValidationError
-from features.agent.dtos import JobResponse, JobResultResponse, RecommendationResponse
+from features.agent.dtos import RunResponse, RunResultResponse, RecommendationResponse
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.orchestrator import Orchestrator
 from features.agent.internal.progress import replay_then_live, to_public_event
 from features.agent.internal.repository import AgentRepository
 from features.agent.internal.session_setup import ensure_session
-from features.agent.models import ContextLog, JobStatus, SearchJob
+from features.agent.models import ContextLog, RunStatus, AgentRun
 from features.agent.pipelines.base import GuardPayload
 from features.agent.pipelines.egress import EgressPipeline
 from features.agent.pipelines.ingress import IngressPipeline
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 LEASE_SECONDS = 15 * 60
 
 # A run in one of these states will not write any more events.
-FINISHED_STATUSES = {JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED}
+FINISHED_STATUSES = {RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED}
 
 # (sub, email, session_id) -> session id. A parameter so tests can pass a fake.
 SessionSetup = Callable[[str, str | None, UUID | None], Awaitable[UUID]]
@@ -74,16 +74,16 @@ class AgentFacade:
         """
         text = await self._check_message(message, user.sub)
         session_id = await self.session_setup(user.sub, user.email, session_id)
-        run_id = await self.repository.create_queued_job(session_id, text)
+        run_id = await self.repository.create_queued_run(session_id, text)
         try:
             await self.publisher.publish(run_id)
         except Exception as e:
             # The row exists but no worker will ever see it. Mark it failed so it
             # does not look "queued" forever, then let the API return 500.
             # (A transactional outbox would close this gap fully; not needed yet.)
-            await self.repository.fail_job(run_id, f"could not queue run: {e}")
+            await self.repository.fail_run(run_id, f"could not queue run: {e}")
             raise
-        return {"run_id": run_id, "session_id": session_id, "status": JobStatus.QUEUED.value}
+        return {"run_id": run_id, "session_id": session_id, "status": RunStatus.QUEUED.value}
 
     async def execute_run(self, run_id: UUID, worker_id: str) -> Step | None:
         """Claims a queued run and runs it to the end. Called by the queue worker.
@@ -94,9 +94,9 @@ class AgentFacade:
         Any other exception is treated as transient by the worker; before it
         propagates, our lease is released so a redelivery can claim the run.
         """
-        claimed = await self.repository.claim_job(run_id, worker_id, LEASE_SECONDS)
+        claimed = await self.repository.claim_run(run_id, worker_id, LEASE_SECONDS)
         if not claimed:
-            if await self.repository.get_job(run_id) is None:
+            if await self.repository.get_run(run_id) is None:
                 raise NotFoundError(f"Run {run_id} not found")
             return None
         try:
@@ -108,7 +108,7 @@ class AgentFacade:
 
     async def mark_run_failed(self, run_id: UUID, reason: str) -> bool:
         """Marks a run failed unless it already finished. True = the run was changed."""
-        return await self.repository.fail_job(run_id, reason)
+        return await self.repository.fail_run(run_id, reason)
 
     async def _run_from_database(self, run_id: UUID) -> tuple[ContextDossier, Step]:
         """Rebuilds the run from the journal and continues it. Shared by the worker and HTTP resume.
@@ -125,24 +125,34 @@ class AgentFacade:
         text = await self._check_message(query, user_sub)
 
         session_id = await self.session_setup(user_sub, user_email, None)
-        job_id = await self.repository.create_job(session_id)
-        dossier = ContextDossier(job_id=job_id, session_id=session_id, user_query=text)
+        run_id = await self.repository.create_run(session_id)
+        dossier = ContextDossier(run_id=run_id, session_id=session_id, user_query=text)
         final = await self.orchestrator.run(dossier)
         return {
-            "job_id": job_id,
+            "run_id": run_id,
             "final_step": final,
             "recommendations": (dossier.get(Step.RANK) or {}).get("recommendations", []),
             "events": dossier.events,
         }
 
-    async def get_job(self, job_id: UUID) -> SearchJob:
-        job = await self.repository.get_job(job_id)
-        if job is None:
-            raise NotFoundError("Job not found")
+    async def _get_owned_run(self, run_id: UUID, user_sub: str) -> AgentRun:
+        """Returns the job if it belongs to the user, else NotFoundError (404, never 403).
+
+        Not found and not yours look the same, so run ids cannot be probed.
+        """
+        if not await self.repository.run_belongs_to(run_id, user_sub):
+            raise NotFoundError("Run not found")
+        job = await self.repository.get_run(run_id)
+        if job is None:  # deleted between the two queries
+            raise NotFoundError("Run not found")
         return job
 
-    async def get_job_events(self, job_id: UUID) -> list[ContextLog]:
-        return await self.repository.public_events(job_id)
+    async def get_run(self, run_id: UUID, user_sub: str) -> AgentRun:
+        return await self._get_owned_run(run_id, user_sub)
+
+    async def get_run_events(self, run_id: UUID, user_sub: str) -> list[ContextLog]:
+        await self._get_owned_run(run_id, user_sub)
+        return await self.repository.public_events(run_id)
 
     async def open_run_events(self, run_id: UUID, user_sub: str,
                               last_seq: int = 0) -> AsyncIterator[dict | None]:
@@ -153,7 +163,7 @@ class AgentFacade:
         The returned iterator yields public events (see ``internal/progress.py``)
         and ``None`` when idle (the router turns that into a ping).
         """
-        if not await self.repository.job_belongs_to(run_id, user_sub):
+        if not await self.repository.run_belongs_to(run_id, user_sub):
             raise NotFoundError("Run not found")
         return self._run_events(run_id, last_seq)
 
@@ -162,7 +172,7 @@ class AgentFacade:
         async with self.progress_bus.subscribe(run_id) as live:
             # 2. Read the status BEFORE the replay. If the run had already ended,
             #    the journal holds every event, so we can stop after the replay.
-            job = await self.repository.get_job(run_id)
+            job = await self.repository.get_run(run_id)
             finished = job is not None and job.status in FINISHED_STATUSES
             # 3. Replay the journal after the client's last seq.
             rows = await self.repository.events_after(run_id, last_seq)
@@ -171,22 +181,24 @@ class AgentFacade:
             async for event in replay_then_live(replay, live, last_seq, finished):
                 yield event
 
-    async def resume_job(self, job_id: UUID) -> dict:
+    async def resume_run(self, run_id: UUID, user_sub: str) -> dict:
         """Rebuilds a crashed or failed job from the database and continues from its last step.
 
-        Unlike execute_run this does not claim the job: it is a manual tool, and
-        it may restart a failed job, which the claim never allows.
+        Owner only. The ownership check comes before the status check, so a
+        stranger gets 404 and never learns whether the job is completed.
+        Unlike execute_run this does not claim the job: it is a manual tool,
+        and it may restart a failed job, which the claim never allows.
         """
-        job = await self.get_job(job_id)
-        if job.status == JobStatus.COMPLETED:  # never run a finished job again
-            raise ConflictError("Job already completed")
-        dossier, final = await self._run_from_database(job_id)
-        return {"job_id": job_id, "resumed_from": dossier.events[0]["seq"], "final_step": final}
+        job = await self._get_owned_run(run_id, user_sub)
+        if job.status == RunStatus.COMPLETED:  # never run a finished job again
+            raise ConflictError("Run already completed")
+        dossier, final = await self._run_from_database(run_id)
+        return {"run_id": run_id, "resumed_from": dossier.events[0]["seq"], "final_step": final}
 
-    async def get_job_result(self, job_id: UUID) -> JobResultResponse:
-        """The job plus its recommendations, read from the database with real product ids."""
-        job = await self.get_job(job_id)
-        rows = await self.repository.get_recommendations(job_id)
+    async def get_run_result(self, run_id: UUID, user_sub: str) -> RunResultResponse:
+        """The job plus its recommendations, read from the database with real product ids. Owner only."""
+        job = await self._get_owned_run(run_id, user_sub)
+        rows = await self.repository.get_recommendations(run_id)
         recs = [
             RecommendationResponse(
                 rank=rec.rank, score=rec.score, reason=rec.reason,
@@ -194,4 +206,4 @@ class AgentFacade:
             )
             for rec, product in rows
         ]
-        return JobResultResponse(**JobResponse.model_validate(job).model_dump(), recommendations=recs)
+        return RunResultResponse(**RunResponse.model_validate(job).model_dump(), recommendations=recs)

@@ -14,7 +14,7 @@ How to add a new step
        class MyStep(BaseStep):
            name = Step.MY_STEP
 
-           async def run(self, context_dossier, context_tool_box):
+           async def run(self, context_dossier, ctx):
                earlier = context_dossier.get(Step.PLAN)   # read earlier results
                ...
                return StepResult(data={...}, summary="...", public_message="...")
@@ -23,7 +23,7 @@ How to add a new step
 
 Rules
 -----
-- Reach the outside world only through ``context_tool_box`` (never import an
+- Reach the outside world only through ``ctx`` (never import an
   adapter directly), so tests can plug in fakes.
 - A step may run twice (after a crash the job resumes from the unfinished step),
   so it must be safe to repeat.
@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
-from features.agent.internal.gateways import ContextToolBox
+from features.agent.internal.gateways import StepContext
 
 
 @dataclass
@@ -54,4 +54,4 @@ class BaseStep(ABC):
     name: Step
 
     @abstractmethod
-    async def run(self, context_dossier: ContextDossier, context_tool_box: ContextToolBox) -> StepResult: ...
+    async def run(self, context_dossier: ContextDossier, ctx: StepContext) -> StepResult: ...
