@@ -160,6 +160,10 @@ class AgentRepository:
             values["finished_at"] = func.now()
         if snapshot is not None:
             values["context_snapshot"] = snapshot
+            # agent_runs sayaçları her checkpoint'te snapshot'tan güncellenir
+            values["replan_count"] = snapshot.get("replan_count", 0)
+            values["tool_call_count"] = snapshot.get("tool_call_count", 0)
+            values["cost_usd"] = Decimal(str(snapshot.get("cost_usd", 0)))
         return values
 
     async def save_checkpoint(self, dossier: ContextDossier, *,

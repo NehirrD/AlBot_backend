@@ -16,6 +16,9 @@ class RunState:
     valid_ids: list[str] = field(default_factory=list)  # VALIDATE'ten geçenler
     # RANK çıktısı: rank product_id score reason
     recommendations: list[dict] = field(default_factory=list)
+    replan_count: int = 0  # yapılan yeniden planlama sayısı
+    tool_call_count: int = 0  # yapılan tool çağrısı sayısı
+    cost_usd: float = 0.0  # bu run'da harcanan LLM maliyeti
 
     def to_dict(self) -> dict:
         return {
@@ -25,6 +28,9 @@ class RunState:
             "product_ids": self.product_ids,
             "valid_ids": self.valid_ids,
             "recommendations": self.recommendations,
+            "replan_count": self.replan_count,
+            "tool_call_count": self.tool_call_count,
+            "cost_usd": self.cost_usd,
         }
 
     @classmethod
@@ -37,4 +43,7 @@ class RunState:
             product_ids=list(raw.get("product_ids", [])),
             valid_ids=list(raw.get("valid_ids", [])),
             recommendations=list(raw.get("recommendations", [])),
+            replan_count=raw.get("replan_count", 0),
+            tool_call_count=raw.get("tool_call_count", 0),
+            cost_usd=float(raw.get("cost_usd", 0)),
         )

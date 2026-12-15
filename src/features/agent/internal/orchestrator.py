@@ -7,15 +7,18 @@ from features.agent.internal.run_output import RunOutput
 from features.agent.models import RunStatus
 from features.agent.internal.run_state import RunState
 from collections.abc import Awaitable, Callable
+from features.agent.internal.policy import RunPolicy
 
 class Orchestrator:
     def __init__(self, steps: list[BaseStep], ctx: StepContext,
-                 repository=None, output: RunOutput | None = None):
+                 repository=None, output: RunOutput | None = None,
+                 policy: RunPolicy | None = None):
         self.steps = {s.name: s for s in steps}
         self.ctx = ctx
         self.repository = repository
         # The single exit: egress check before saving, Redis publish after saving.
         self.output = output
+        self.policy = policy or RunPolicy()
 
     async def _save(self, dossier: ContextDossier, step: Step | None = None,
                     status: RunStatus | None = None, error: str | None = None,
@@ -32,6 +35,22 @@ class Orchestrator:
         )
         if self.output is not None:
             await self.output.publish(dossier.run_id, new_events)
+
+    def _apply_policy(self, dossier: ContextDossier, current: Step, nxt: Step) -> Step:
+        """Geri dönüşte (VALIDATE -> PLAN) sınırları uygular.
+        Sınır doluysa RANK'a yönlendirir ve journal'a limit_reached yazar.
+        Serbestse sayaçları ilerletir.
+        """
+        if not (current == Step.VALIDATE and nxt == Step.PLAN):
+            return nxt
+        state = dossier.state
+        reason = self.policy.replan_blocked(state)
+        if reason:
+            dossier.add("limit_reached", "orchestrator", current, summary=reason)
+            return Step.RANK
+        state.replan_count += 1
+        state.round += 1
+        return nxt
 
     async def _finish(self, dossier: ContextDossier, final: Step, error: str | None = None) -> Step:
         """Terminal olayı yazar ve run'ı bitirir. Hata durumu status'ta durur, current_step ezilmez."""
@@ -67,6 +86,7 @@ class Orchestrator:
                 context_dossier.add("step_finished", "orchestrator", current,
                                     result.summary, result.public_message, result.data)
                 nxt = result.next or DEFAULT_NEXT[current]
+                nxt = self._apply_policy(context_dossier, current, nxt)
                 check(current, nxt)
                 context_dossier.state.current_step = nxt
                 # step_finished + snapshot + current_step=nxt tek commit

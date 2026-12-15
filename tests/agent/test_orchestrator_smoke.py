@@ -131,3 +131,42 @@ def test_after_step_callback_runs_once_per_finished_step():
     asyncio.run(_orchestrator().run(_dossier(), after_step=renew))
 
     assert len(calls) == 4  # plan, collect, validate, rank
+
+class LoopingValidateStep(ValidateStep):
+    """Gerçek VALIDATE'i çalıştırır ama her seferinde PLAN'a dönmek ister."""
+
+    async def run(self, context_dossier, ctx):
+        result = await super().run(context_dossier, ctx)
+        result.next = Step.PLAN
+        return result
+
+
+def _looping_orchestrator() -> Orchestrator:
+    steps = [PlanStep(), CollectStep(), LoopingValidateStep(), RankStep()]
+    return Orchestrator(steps, StepContext(llm=FakeLLM(), dataset=FakeDataset()), repository=None)
+
+
+def test_replan_limit_stops_the_loop_and_goes_to_rank():
+    dossier = _dossier()
+
+    final = asyncio.run(_looping_orchestrator().run(dossier))
+
+    plans = [e for e in dossier.events if e["kind"] == "step_started" and e["step"] == "plan"]
+    assert final == Step.DONE
+    assert len(plans) == 3  # ilk plan + 2 yeniden planlama
+    assert dossier.state.replan_count == 2
+    assert dossier.state.round == 3
+    assert any(e["kind"] == "limit_reached" for e in dossier.events)
+    assert dossier.state.recommendations  # elindeki ürünlerle RANK çalıştı
+
+
+def test_cost_cap_blocks_replanning_at_once():
+    dossier = _dossier()
+    dossier.state.cost_usd = 1.0
+
+    final = asyncio.run(_looping_orchestrator().run(dossier))
+
+    plans = [e for e in dossier.events if e["kind"] == "step_started" and e["step"] == "plan"]
+    assert final == Step.DONE
+    assert len(plans) == 1
+    assert dossier.state.replan_count == 0
