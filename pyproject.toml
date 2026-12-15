@@ -33,5 +33,36 @@ build-backend = "poetry.core.masonry.api"
 pythonpath = ["src", "."]
 [dependency-groups]
 dev = [
-    "pytest (>=9.2.0,<10.0.0)"
+    "pytest (>=9.2.0,<10.0.0)",
+    "ruff (>=0.17.7,<0.18.0)",
+    "poethepoet (>=0.49.0,<0.50.0)"
 ]
+
+[tool.poe.tasks]
+lint = "ruff check ."
+lint-fix = "ruff check --fix ."
+format = "ruff format ."
+format-check = "ruff format --check ."
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+# Alembic revision files are generated from script.py.mako (Union[...] annotations,
+# long op.* lines). Linting them is noise and applied revisions should not be
+# rewritten. migrations/env.py is still linted.
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+ignore = [
+    # FastAPI dependency injection puts calls in defaults by design:
+    # `user = Depends(get_current_user)`, `Depends(require_role(...))`.
+    "B008",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["adapters", "core", "features", "workers", "main", "scripts"]
+
+[tool.ruff.format]
+quote-style = "double"
