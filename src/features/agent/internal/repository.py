@@ -3,14 +3,14 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
 from sqlalchemy import Update, and_, delete, func, or_, select, update
-from sqlalchemy.dialects.postgresql import insert  # upsert için Postgres'e özel insert
+from sqlalchemy.dialects.postgresql import insert
 from core.database import SessionLocal
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.models import ContextLog, RunStatus, Recommendation, AgentRun
 from features.auth.models import User
 from features.catalog.models import Product
 from features.chat.models import ChatSession
-
+from features.agent.internal.run_state import RunState
 
 class AgentRepository:
 
@@ -143,7 +143,7 @@ class AgentRepository:
 
     async def update_run(self, run_id: UUID, *, current_step: str | None = None,
                          status: RunStatus | None = None, last_error: str | None = None,
-                         finished: bool = False) -> None:
+                         finished: bool = False, snapshot: dict | None = None) -> None:
         values: dict = {}
         if current_step is not None:
             values["current_step"] = current_step
@@ -153,6 +153,8 @@ class AgentRepository:
             values["last_error"] = last_error
         if finished:
             values["finished_at"] = func.now()
+        if snapshot is not None:
+            values["context_snapshot"] = snapshot
         if not values:
             return
         async with SessionLocal() as db:
@@ -256,7 +258,7 @@ class AgentRepository:
         query = next((r.summary for r in rows if r.kind == "user_message"), "")
         dossier = ContextDossier(
             run_id=job.id, session_id=job.session_id, user_query=query,
-            round=max((r.replan_round for r in rows), default=1),
+            state=RunState.from_dict(job.context_snapshot),
         )
         dossier.events = [
             {"seq": r.seq, "kind": r.kind, "actor": r.actor, "step": r.step,

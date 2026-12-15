@@ -131,7 +131,7 @@ class AgentFacade:
         return {
             "run_id": run_id,
             "final_step": final,
-            "recommendations": (dossier.get(Step.RANK) or {}).get("recommendations", []),
+            "recommendations": dossier.state.recommendations,
             "events": dossier.events,
         }
 

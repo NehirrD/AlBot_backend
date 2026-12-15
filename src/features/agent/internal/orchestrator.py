@@ -5,6 +5,7 @@ from features.agent.internal.gateways import StepContext
 from features.agent.internal.progress import DEFAULT_FAILED_REASON, RUN_COMPLETED, RUN_FAILED
 from features.agent.internal.run_output import RunOutput
 from features.agent.models import RunStatus
+from features.agent.internal.run_state import RunState
 
 
 class Orchestrator:
@@ -29,6 +30,7 @@ class Orchestrator:
             dossier.run_id,
             current_step=step.value if step else None,
             status=status, last_error=error, finished=finished,
+            snapshot=dossier.state.to_dict(),
         )
         if self.output is not None:
             # 3. live fan-out, after the run row is updated: a client that gets
@@ -52,14 +54,12 @@ class Orchestrator:
         if not context_dossier.events:
             context_dossier.add("user_message", "user", summary=context_dossier.user_query)
         await self._save(context_dossier, status=RunStatus.RUNNING)
-        current = start or context_dossier.resume_step()
+        current = start or context_dossier.state.current_step
         while current not in (Step.DONE, Step.FAILED):
             step = self.steps.get(current)
             if step is None:
-                context_dossier.add("decision", "orchestrator", current,
-                                    summary=f"{current.value} not implemented, stopping")
-                current = Step.FAILED
-                break
+                ...
+            context_dossier.state.current_step = current
             context_dossier.add("step_started", "orchestrator", current)
             await self._save(context_dossier, step=current)
             try:
@@ -67,7 +67,8 @@ class Orchestrator:
                 context_dossier.add("step_finished", "orchestrator", current,
                                     result.summary, result.public_message, result.data)
                 nxt = result.next or DEFAULT_NEXT[current]
-                check(current, nxt)  # FSM kontrolü
+                check(current, nxt)
+                context_dossier.state.current_step = nxt  # resume bir sonraki adımdan devam eder
                 await self._save(context_dossier)
             except Exception as e:
                 context_dossier.add("error", "orchestrator", current, summary=str(e))
@@ -76,9 +77,9 @@ class Orchestrator:
 
         if current == Step.DONE and self.repository is not None:
             try:
-                recs = (context_dossier.get(Step.RANK) or {}).get("recommendations", [])
+                recs = await self._final_recommendations(context_dossier.state)
                 if self.output is not None:
-                    recs = await self.output.check_recommendations(recs)  # egress on the final result
+                    recs = await self.output.check_recommendations(recs)
                 await self.repository.save_recommendations(context_dossier.run_id, recs)
             except Exception as e:
                 context_dossier.add("error", "orchestrator", Step.RANK,
@@ -86,3 +87,13 @@ class Orchestrator:
                 return await self._finish(context_dossier, Step.FAILED, error=str(e))
 
         return await self._finish(context_dossier, current)
+
+    async def _final_recommendations(self, state: RunState) -> list[dict]:
+        """Snapshot'taki id'leri ürünlere çevirir - save_recommendations ürünün tamamını ister."""
+        products = {str(p["id"]): p for p in await self.ctx.dataset.get_many(
+            [r["product_id"] for r in state.recommendations])}
+        return [
+            {"rank": r["rank"], "product": products[r["product_id"]],
+             "score": r["score"], "reason": r["reason"]}
+            for r in state.recommendations if r["product_id"] in products
+        ]

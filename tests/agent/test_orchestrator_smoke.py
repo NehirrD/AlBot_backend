@@ -9,6 +9,7 @@ from features.agent.steps.collect import CollectStep
 from features.agent.steps.plan import PlanStep
 from features.agent.steps.rank import RankStep
 from features.agent.steps.validate import ValidateStep
+from features.agent.internal.run_state import RunState
 
 
 class FakeLLM:
@@ -48,18 +49,23 @@ def test_orchestrator_runs_to_done_with_recommendations():
     final = asyncio.run(_orchestrator().run(dossier))
 
     assert final == Step.DONE
-    recs = dossier.get(Step.RANK)["recommendations"]
-    assert [r["product"]["id"] for r in recs] == ["2", "1"]
+    recs = dossier.state.recommendations
+    assert [r["product_id"] for r in recs] == ["2", "1"]
     assert recs[0]["rank"] == 1
 
 
-def test_resume_step_returns_unfinished_validate():
+def test_resume_continues_from_snapshot_step():
     dossier = _dossier()
-    dossier.add("user_message", "user", summary=dossier.user_query)
-    dossier.add("step_started", "orchestrator", Step.PLAN)
-    dossier.add("step_finished", "orchestrator", Step.PLAN)
-    dossier.add("step_started", "orchestrator", Step.COLLECT)
-    dossier.add("step_finished", "orchestrator", Step.COLLECT)
-    dossier.add("step_started", "orchestrator", Step.VALIDATE)
+    dossier.state = RunState(
+        current_step=Step.VALIDATE,
+        filters={"use_case": "gaming",
+                 "requirements": {"min_ram_gb": 16, "gpu": "dedicated"},
+                 "max_price": 50000},
+        product_ids=["1", "2", "3", "4", "5", "6"],
+    )
 
-    assert dossier.resume_step() == Step.VALIDATE
+    final = asyncio.run(_orchestrator().run(dossier))
+
+    started = [e["step"] for e in dossier.events if e["kind"] == "step_started"]
+    assert final == Step.DONE
+    assert started == ["validate", "rank"]  # plan ve collect tekrar çalışmadı

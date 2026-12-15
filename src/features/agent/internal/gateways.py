@@ -14,7 +14,7 @@ class LLMGateway(Protocol):
 
 class DatasetGateway(Protocol):
     async def all(self) -> list[dict]: ...
-
+    async def get_many(self, ids: list[str]) -> list[dict]: ...
 
 class _NonObjectJSONError(ValueError):
     """Raised when valid JSON has a top-level value other than an object."""
@@ -140,6 +140,9 @@ class FakeDataset:
     async def all(self) -> list[dict]:
         return list(self._ROWS)
 
+    async def get_many(self, ids: list[str]) -> list[dict]:
+        wanted = set(ids)
+        return [p for p in await self.all() if str(p["id"]) in wanted]
 
 @dataclass
 class StepContext:
