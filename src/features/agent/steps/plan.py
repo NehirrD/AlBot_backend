@@ -6,10 +6,12 @@ from features.agent.steps.base import BaseStep, StepResult
 class PlanStep(BaseStep):
     name = Step.PLAN
 
-    async def run(self, context_dossier, ctx):
+    async def run(self, context_dossier, ctx, progress):
         state = context_dossier.state
         # round > 1 ve önceki filtreler varsa bu bir yeniden planlama turudur
         replanning = state.round > 1 and state.filters is not None
+        await progress("Kriterlerini yeniden değerlendiriyorum..." if replanning
+                       else "İsteğini analiz ediyorum, bu birkaç saniye sürebilir...")
         if replanning:
             raw = await ctx.llm.replan(
                 context_dossier.user_query, state.filters,

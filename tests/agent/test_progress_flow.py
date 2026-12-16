@@ -61,7 +61,7 @@ def test_progress_is_masked_then_journaled_then_published():
     journal_messages = [e["public_message"] for e in repository.journal if e["public_message"]]
     published_messages = [e["data"]["message"] for e in published if e["event"] == "progress"]
     assert journal_messages == published_messages
-    plan_message = published_messages[0]
+    plan_message = published_messages[1]
     assert "ali@example.com" not in plan_message and EMAIL_MASK in plan_message
     assert "Aptal" not in plan_message and WORD_MASK in plan_message
 
@@ -186,3 +186,18 @@ def test_sse_endpoint_replays_a_finished_run_and_closes():
             return [e async for e in replay_then_live(replay, live(), 0, True)]
 
         assert [e["seq"] for e in asyncio.run(collect())] == [2, 3]
+
+def test_step_emits_progress_before_it_finishes():
+    log: list[str] = []
+    bus = FakeProgressBus(log=log)
+    repository, final = run_orchestrator(bus, log)
+
+    assert final == Step.DONE
+    plan_msgs = [e for e in repository.journal if e["step"] == "plan" and e["public_message"]]
+    assert plan_msgs[0]["kind"] == "step_progress"
+    assert plan_msgs[-1]["kind"] == "step_finished"
+    assert plan_msgs[0]["seq"] < plan_msgs[-1]["seq"]
+
+    # ara mesaj da önce journal'a, sonra Redis'e gider
+    seq = plan_msgs[0]["seq"]
+    assert log.index(f"journal:{seq}") < log.index(f"publish:{seq}")

@@ -14,7 +14,7 @@ How to add a new step
        class MyStep(BaseStep):
            name = Step.MY_STEP
 
-           async def run(self, context_dossier, ctx):
+           async def run(self, context_dossier, ctx, progress):
                earlier = context_dossier.get(Step.PLAN)   # read earlier results
                ...
                return StepResult(data={...}, summary="...", public_message="...")
@@ -32,11 +32,12 @@ Rules
 """
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-
+from collections.abc import Awaitable, Callable
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.gateways import StepContext
 
+ProgressEmitter = Callable[[str], Awaitable[None]]
 
 @dataclass
 class StepResult:
@@ -54,4 +55,4 @@ class BaseStep(ABC):
     name: Step
 
     @abstractmethod
-    async def run(self, context_dossier: ContextDossier, ctx: StepContext) -> StepResult: ...
+    async def run(self, context_dossier: ContextDossier, ctx: StepContext, progress: ProgressEmitter) -> StepResult: ...

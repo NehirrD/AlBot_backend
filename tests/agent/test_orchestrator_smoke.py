@@ -35,6 +35,10 @@ class FakeLLM:
         return await FakeLLM.plan(self, query)
 
 
+async def _no_progress(message: str) -> None:
+    """Adımı doğrudan çağıran testler için boş ilerleme bildirici."""
+
+
 def _dossier() -> ContextDossier:
     return ContextDossier(run_id=uuid4(), session_id=uuid4(),
                           user_query="gaming laptop under 50000 TL")
@@ -72,6 +76,7 @@ def test_resume_continues_from_snapshot_step():
     started = [e["step"] for e in dossier.events if e["kind"] == "step_started"]
     assert final == Step.DONE
     assert started == ["validate", "rank"]
+
 
 class FailingLLM(FakeLLM):
     async def plan(self, query: str) -> dict:
@@ -125,6 +130,7 @@ def test_step_finish_advances_current_step_in_same_checkpoint():
     plan_done = next(c for c in repo.checkpoints if "step_finished" in c["events"])
     assert plan_done["current_step"] == "collect"
 
+
 def test_after_step_callback_runs_once_per_finished_step():
     calls = []
 
@@ -135,11 +141,12 @@ def test_after_step_callback_runs_once_per_finished_step():
 
     assert len(calls) == 4  # plan, collect, validate, rank
 
+
 class LoopingValidateStep(ValidateStep):
     """Gerçek VALIDATE'i çalıştırır ama her seferinde PLAN'a dönmek ister."""
 
-    async def run(self, context_dossier, ctx):
-        result = await super().run(context_dossier, ctx)
+    async def run(self, context_dossier, ctx, progress):
+        result = await super().run(context_dossier, ctx, progress)
         result.next = Step.PLAN
         return result
 
@@ -174,60 +181,65 @@ def test_cost_cap_blocks_replanning_at_once():
     assert len(plans) == 1
     assert dossier.state.replan_count == 0
 
-    class StrictThenLooseLLM(FakeLLM):
-        """İlk plan fazla katı (hiçbir ürün geçmez), yeniden plan gevşek."""
 
-        def __init__(self):
-            self.replan_calls: list[tuple[dict, int, int]] = []
+class StrictThenLooseLLM(FakeLLM):
+    """İlk plan fazla katı (hiçbir ürün geçmez), yeniden plan gevşek."""
 
-        async def plan(self, query: str) -> dict:
-            raw = await super().plan(query)
-            raw["requirements"] = {"min_ram_gb": 32, "gpu": "dedicated"}
-            return raw
+    def __init__(self):
+        self.replan_calls: list[tuple[dict, int, int]] = []
 
-        async def replan(self, query: str, filters: dict, passed: int, total: int) -> dict:
-            self.replan_calls.append((filters, passed, total))
-            return await super().replan(query, filters, passed, total)
+    async def plan(self, query: str) -> dict:
+        raw = await super().plan(query)
+        raw["requirements"] = {"min_ram_gb": 32, "gpu": "dedicated"}
+        return raw
 
-    def test_too_few_valid_products_triggers_one_replan_with_looser_filters():
-        llm = StrictThenLooseLLM()
-        dossier = _dossier()
-        steps = [PlanStep(), CollectStep(), ValidateStep(), RankStep()]
-        orchestrator = Orchestrator(steps, StepContext(llm=llm, dataset=FakeDataset()), repository=None)
+    async def replan(self, query: str, filters: dict, passed: int, total: int) -> dict:
+        self.replan_calls.append((filters, passed, total))
+        return await super().replan(query, filters, passed, total)
 
-        final = asyncio.run(orchestrator.run(dossier))
 
-        plans = [e for e in dossier.events if e["kind"] == "step_started" and e["step"] == "plan"]
-        [(old_filters, passed, total)] = llm.replan_calls
-        assert final == Step.DONE
-        assert len(plans) == 2
-        assert dossier.state.replan_count == 1
-        assert old_filters["requirements"]["min_ram_gb"] == 32  # LLM eski filtreleri gördü
-        assert (passed, total) == (0, 6)
-        assert sorted(dossier.state.valid_ids) == ["1", "2"]  # gevşetilen filtreyle 2 ürün geçti
-        assert not any(e["kind"] == "limit_reached" for e in dossier.events)
+def test_too_few_valid_products_triggers_one_replan_with_looser_filters():
+    llm = StrictThenLooseLLM()
+    dossier = _dossier()
+    steps = [PlanStep(), CollectStep(), ValidateStep(), RankStep()]
+    orchestrator = Orchestrator(steps, StepContext(llm=llm, dataset=FakeDataset()), repository=None)
 
-    def _validate_dossier(min_ram: int) -> ContextDossier:
-        dossier = _dossier()
-        dossier.state = RunState(
-            current_step=Step.VALIDATE,
-            filters={"use_case": "gaming",
-                     "requirements": {"min_ram_gb": min_ram, "gpu": "dedicated"},
-                     "max_price": 50000},
-            product_ids=["1", "2", "3", "4", "5", "6"],
-        )
-        return dossier
+    final = asyncio.run(orchestrator.run(dossier))
 
-    def test_validate_asks_for_replan_when_fewer_than_two_products_pass():
-        ctx = StepContext(llm=FakeLLM(), dataset=FakeDataset())
+    plans = [e for e in dossier.events if e["kind"] == "step_started" and e["step"] == "plan"]
+    [(old_filters, passed, total)] = llm.replan_calls
+    assert final == Step.DONE
+    assert len(plans) == 2
+    assert dossier.state.replan_count == 1
+    assert old_filters["requirements"]["min_ram_gb"] == 32  # LLM eski filtreleri gördü
+    assert (passed, total) == (0, 6)
+    assert sorted(dossier.state.valid_ids) == ["1", "2"]  # gevşetilen filtreyle 2 ürün geçti
+    assert not any(e["kind"] == "limit_reached" for e in dossier.events)
 
-        result = asyncio.run(ValidateStep().run(_validate_dossier(min_ram=32), ctx))
 
-        assert result.next == Step.PLAN
+def _validate_dossier(min_ram: int) -> ContextDossier:
+    dossier = _dossier()
+    dossier.state = RunState(
+        current_step=Step.VALIDATE,
+        filters={"use_case": "gaming",
+                 "requirements": {"min_ram_gb": min_ram, "gpu": "dedicated"},
+                 "max_price": 50000},
+        product_ids=["1", "2", "3", "4", "5", "6"],
+    )
+    return dossier
 
-    def test_validate_goes_on_to_rank_when_two_products_pass():
-        ctx = StepContext(llm=FakeLLM(), dataset=FakeDataset())
 
-        result = asyncio.run(ValidateStep().run(_validate_dossier(min_ram=16), ctx))
+def test_validate_asks_for_replan_when_fewer_than_two_products_pass():
+    ctx = StepContext(llm=FakeLLM(), dataset=FakeDataset())
 
-        assert result.next is None
+    result = asyncio.run(ValidateStep().run(_validate_dossier(min_ram=32), ctx, _no_progress))
+
+    assert result.next == Step.PLAN
+
+
+def test_validate_goes_on_to_rank_when_two_products_pass():
+    ctx = StepContext(llm=FakeLLM(), dataset=FakeDataset())
+
+    result = asyncio.run(ValidateStep().run(_validate_dossier(min_ram=16), ctx, _no_progress))
+
+    assert result.next is None

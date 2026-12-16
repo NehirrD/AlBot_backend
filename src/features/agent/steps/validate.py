@@ -5,7 +5,7 @@ MIN_VALID_PRODUCTS = 2  # bunun altında PLAN'a dönülüp kriterler yeniden de�
 class ValidateStep(BaseStep):
     name = Step.VALIDATE
 
-    async def run(self, context_dossier, ctx):
+    async def run(self, context_dossier, ctx, progress):
         state = context_dossier.state
         filters = state.filters
         products = await ctx.dataset.get_many(state.product_ids)

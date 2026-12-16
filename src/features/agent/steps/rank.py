@@ -7,7 +7,7 @@ TOP_N = 3  # kullanıcıya en fazla kaç öneri gösterilecek
 class RankStep(BaseStep):
     name = Step.RANK
 
-    async def run(self, context_dossier, ctx):
+    async def run(self, context_dossier, ctx, progress):
         state = context_dossier.state
         products = await ctx.dataset.get_many(state.valid_ids)
 
@@ -20,6 +20,7 @@ class RankStep(BaseStep):
             )
 
         note = "ranked by LLM"
+        await progress("Uygun laptopları senin için sıralıyorum...")
         try:
             raw = await ctx.llm.rank(context_dossier.user_query, state.filters, products)
             recs = self._from_llm(raw, products)

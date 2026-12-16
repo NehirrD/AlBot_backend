@@ -36,6 +36,13 @@ class Orchestrator:
         if self.output is not None:
             await self.output.publish(dossier.run_id, new_events)
 
+    def _make_progress(self, dossier: ContextDossier, current: Step):
+        async def progress(message: str) -> None:
+            dossier.add("step_progress", "orchestrator", current, public_message=message)
+            await self._save(dossier, step=current)
+
+        return progress
+
     def _apply_policy(self, dossier: ContextDossier, current: Step, nxt: Step) -> Step:
         """Geri dönüşte (VALIDATE -> PLAN) sınırları uygular.
         Sınır doluysa RANK'a yönlendirir ve journal'a limit_reached yazar.
@@ -82,7 +89,8 @@ class Orchestrator:
             context_dossier.add("step_started", "orchestrator", current)
             await self._save(context_dossier, step=current)
             try:
-                result = await step.run(context_dossier, self.ctx)
+                result = await step.run(context_dossier, self.ctx,
+                                        self._make_progress(context_dossier, current))
                 context_dossier.add("step_finished", "orchestrator", current,
                                     result.summary, result.public_message, result.data)
                 nxt = result.next or DEFAULT_NEXT[current]
