@@ -36,7 +36,7 @@ class FakeLLM:
 
 
 async def _no_progress(message: str) -> None:
-    """Adımı doğrudan çağıran testler için boş ilerleme bildirici."""
+    """No-op progress emitter for tests that call a step directly."""
 
 
 def _dossier() -> ContextDossier:
@@ -84,7 +84,7 @@ class FailingLLM(FakeLLM):
 
 
 class FakeRepository:
-    """save_checkpoint çağrılarını kaydeder."""
+    """Records the save_checkpoint calls."""
 
     def __init__(self):
         self.checkpoints: list[dict] = []
@@ -93,7 +93,7 @@ class FakeRepository:
                               last_error=None, finished=False):
         self.checkpoints.append({
             "events": [e["kind"] for e in dossier.events[dossier.saved:]],
-            "current_step": current_step, "status": status,
+            "current_step": current_step, "status": status, "last_error": last_error,
             "snapshot_step": dossier.state.current_step,
         })
         dossier.saved = len(dossier.events)
@@ -136,6 +136,7 @@ def test_after_step_callback_runs_once_per_finished_step():
 
     async def renew():
         calls.append(1)
+        return True
 
     asyncio.run(_orchestrator().run(_dossier(), after_step=renew))
 
@@ -143,7 +144,7 @@ def test_after_step_callback_runs_once_per_finished_step():
 
 
 class LoopingValidateStep(ValidateStep):
-    """Gerçek VALIDATE'i çalıştırır ama her seferinde PLAN'a dönmek ister."""
+    """Runs the real VALIDATE but always asks to go back to PLAN."""
 
     async def run(self, context_dossier, ctx, progress):
         result = await super().run(context_dossier, ctx, progress)
@@ -163,11 +164,11 @@ def test_replan_limit_stops_the_loop_and_goes_to_rank():
 
     plans = [e for e in dossier.events if e["kind"] == "step_started" and e["step"] == "plan"]
     assert final == Step.DONE
-    assert len(plans) == 3  # ilk plan + 2 yeniden planlama
+    assert len(plans) == 3  # first plan + 2 re-plans
     assert dossier.state.replan_count == 2
     assert dossier.state.round == 3
     assert any(e["kind"] == "limit_reached" for e in dossier.events)
-    assert dossier.state.recommendations  # elindeki ürünlerle RANK çalıştı
+    assert dossier.state.recommendations  # RANK ran with the products it had
 
 
 def test_cost_cap_blocks_replanning_at_once():
@@ -183,7 +184,7 @@ def test_cost_cap_blocks_replanning_at_once():
 
 
 class StrictThenLooseLLM(FakeLLM):
-    """İlk plan fazla katı (hiçbir ürün geçmez), yeniden plan gevşek."""
+    """The first plan is too strict (no product passes), the re-plan is looser."""
 
     def __init__(self):
         self.replan_calls: list[tuple[dict, int, int]] = []
@@ -211,9 +212,9 @@ def test_too_few_valid_products_triggers_one_replan_with_looser_filters():
     assert final == Step.DONE
     assert len(plans) == 2
     assert dossier.state.replan_count == 1
-    assert old_filters["requirements"]["min_ram_gb"] == 32  # LLM eski filtreleri gördü
+    assert old_filters["requirements"]["min_ram_gb"] == 32  # the LLM saw the old filters
     assert (passed, total) == (0, 6)
-    assert sorted(dossier.state.valid_ids) == ["1", "2"]  # gevşetilen filtreyle 2 ürün geçti
+    assert sorted(dossier.state.valid_ids) == ["1", "2"]  # 2 passed with the looser filters
     assert not any(e["kind"] == "limit_reached" for e in dossier.events)
 
 
@@ -243,3 +244,36 @@ def test_validate_goes_on_to_rank_when_two_products_pass():
     result = asyncio.run(ValidateStep().run(_validate_dossier(min_ram=16), ctx, _no_progress))
 
     assert result.next is None
+
+
+def test_missing_step_fails_the_run_with_a_clear_error():
+    repo = FakeRepository()
+    steps = [PlanStep(), CollectStep(), ValidateStep()]  # no RANK
+    orchestrator = Orchestrator(steps, StepContext(llm=FakeLLM(), dataset=FakeDataset()),
+                                repository=repo)
+
+    final = asyncio.run(orchestrator.run(_dossier()))
+
+    last = repo.checkpoints[-1]
+    assert final == Step.FAILED
+    assert last["status"].value == "failed"
+    assert last["last_error"] == "Step rank is not implemented"
+    assert last["events"] == ["decision", "run_failed"]
+
+
+def test_lost_lease_stops_the_run_without_failing_it():
+    repo = FakeRepository()
+    dossier = _dossier()
+
+    async def renew():
+        return False  # another worker took the run over after PLAN
+
+    final = asyncio.run(_orchestrator_with(repo, FakeLLM()).run(dossier, after_step=renew))
+
+    assert final is None
+    started = [e["step"] for e in dossier.events if e["kind"] == "step_started"]
+    assert started == ["plan"]
+    assert all(c["status"] is None or c["status"].value == "running" for c in repo.checkpoints)
+    assert "run_failed" not in [e["kind"] for e in dossier.events]
+    # nothing is left unsaved: the last checkpoint was the one before the lease check
+    assert repo.checkpoints[-1]["events"] == ["step_finished"]

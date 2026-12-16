@@ -66,7 +66,7 @@ async def replay_then_live(replay: Iterable[dict], live: AsyncIterator[dict | No
     for i, event in enumerate(replay):
         if event["seq"] <= last_seq:
             continue
-        # Sonradan başka olay gelmişse bu terminal olay eskidir. run yeniden başlatılmıştır.
+        # If more events follow, this terminal event is stale: the run was restarted.
         if event["event"] in TERMINAL_EVENTS and i < len(replay) - 1:
             continue
         last_seq = event["seq"]

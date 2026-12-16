@@ -158,34 +158,37 @@ def test_sse_endpoint_replays_a_finished_run_and_closes():
     )
     assert missing.status_code == 404
 
-    def test_old_failed_event_does_not_close_a_restarted_run():
-        replay = [
-            {"seq": 2, "event": "progress", "data": {}},
-            {"seq": 3, "event": "failed", "data": {}},
-            {"seq": 4, "event": "progress", "data": {}},  # run_resumed
-        ]
 
-        async def live():
-            yield {"seq": 5, "event": "result", "data": {}}
+def test_old_failed_event_does_not_close_a_restarted_run():
+    replay = [
+        {"seq": 2, "event": "progress", "data": {}},
+        {"seq": 3, "event": "failed", "data": {}},
+        {"seq": 4, "event": "progress", "data": {}},  # run_resumed
+    ]
 
-        async def collect():
-            return [e async for e in replay_then_live(replay, live(), 0, False)]
+    async def live():
+        yield {"seq": 5, "event": "result", "data": {}}
 
-        assert [e["seq"] for e in asyncio.run(collect())] == [2, 4, 5]
+    async def collect():
+        return [e async for e in replay_then_live(replay, live(), 0, False)]
 
-    def test_failed_event_at_the_end_still_closes_the_stream():
-        replay = [
-            {"seq": 2, "event": "progress", "data": {}},
-            {"seq": 3, "event": "failed", "data": {}},
-        ]
+    assert [e["seq"] for e in asyncio.run(collect())] == [2, 4, 5]
 
-        async def live():
-            yield {"seq": 9, "event": "progress", "data": {}}
 
-        async def collect():
-            return [e async for e in replay_then_live(replay, live(), 0, True)]
+def test_failed_event_at_the_end_still_closes_the_stream():
+    replay = [
+        {"seq": 2, "event": "progress", "data": {}},
+        {"seq": 3, "event": "failed", "data": {}},
+    ]
 
-        assert [e["seq"] for e in asyncio.run(collect())] == [2, 3]
+    async def live():
+        yield {"seq": 9, "event": "progress", "data": {}}
+
+    async def collect():
+        return [e async for e in replay_then_live(replay, live(), 0, True)]
+
+    assert [e["seq"] for e in asyncio.run(collect())] == [2, 3]
+
 
 def test_step_emits_progress_before_it_finishes():
     log: list[str] = []
@@ -198,6 +201,46 @@ def test_step_emits_progress_before_it_finishes():
     assert plan_msgs[-1]["kind"] == "step_finished"
     assert plan_msgs[0]["seq"] < plan_msgs[-1]["seq"]
 
-    # ara mesaj da önce journal'a, sonra Redis'e gider
+    # an in-step message also goes to the journal first, then to Redis
     seq = plan_msgs[0]["seq"]
     assert log.index(f"journal:{seq}") < log.index(f"publish:{seq}")
+
+
+class ResumeRepository(FakeRepository):
+    """FakeRepository that records checkpoints like JournalRepository does."""
+
+    def __init__(self):
+        super().__init__()
+        self.checkpoints: list[dict] = []
+
+    async def save_checkpoint(self, dossier: ContextDossier, **values) -> None:
+        for event in dossier.events[dossier.saved:]:
+            self.log.append(f"journal:{event['seq']}")
+        kinds = [e["kind"] for e in dossier.events[dossier.saved:]]
+        self.checkpoints.append({"kinds": kinds, **values})
+        dossier.saved = len(dossier.events)
+
+    async def save_recommendations(self, run_id, recs: list[dict]) -> None:
+        pass
+
+
+def test_resume_writes_run_resumed_through_egress_journal_and_redis():
+    repository = ResumeRepository()
+    run_id = repository.add_run(status=RunStatus.FAILED)
+    bus = FakeProgressBus(log=repository.log)
+    orchestrator = Orchestrator(registration.build_steps(),
+                                StepContext(llm=FakeLLM(), dataset=FakeDataset()),
+                                repository, RunOutput(registration.build_egress_pipeline(), bus))
+    facade = make_facade(repository=repository, orchestrator=orchestrator, progress_bus=bus)
+
+    result = asyncio.run(facade.resume_run(run_id, "u1"))
+
+    assert result["final_step"] == Step.DONE
+    first = repository.checkpoints[0]
+    assert first["kinds"] == ["run_resumed"]
+    assert first["status"] == RunStatus.RUNNING  # this save also clears last_error / finished_at
+    resumed = bus.published[0][1]
+    assert resumed["event"] == "progress"
+    assert resumed["data"]["message"] == "Arama yeniden başlatıldı."
+    log = repository.log
+    assert log.index(f"journal:{resumed['seq']}") < log.index(f"publish:{resumed['seq']}")

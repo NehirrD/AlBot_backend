@@ -103,7 +103,7 @@ class AgentRepository:
         )
 
     async def renew_lease(self, run_id: UUID, worker_id: str, lease_seconds: int) -> bool:
-        """Lease'i şimdiden itibaren lease_seconds kadar uzatır. True = uzatıldı."""
+        """Extends the lease to lease_seconds from now. True = renewed (this worker owns it)."""
         async with SessionLocal() as db:
             result = await db.execute(self.renew_statement(run_id, worker_id, lease_seconds))
             renewed = result.scalar_one_or_none() is not None
@@ -158,9 +158,13 @@ class AgentRepository:
             values["last_error"] = last_error
         if finished:
             values["finished_at"] = func.now()
+        if status == RunStatus.RUNNING:
+            # A running run has no error and no end time (clears an earlier failure on resume).
+            values["last_error"] = None
+            values["finished_at"] = None
         if snapshot is not None:
             values["context_snapshot"] = snapshot
-            # agent_runs sayaçları her checkpoint'te snapshot'tan güncellenir
+            # the agent_runs counters are updated from the snapshot at every checkpoint
             values["replan_count"] = snapshot.get("replan_count", 0)
             values["tool_call_count"] = snapshot.get("tool_call_count", 0)
             values["cost_usd"] = Decimal(str(snapshot.get("cost_usd", 0)))
@@ -171,9 +175,9 @@ class AgentRepository:
                               status: RunStatus | None = None,
                               last_error: str | None = None,
                               finished: bool = False) -> None:
-        """Yeni journal olaylarını ve run satırını TEK session, TEK transaction, TEK commit'te yazar.
-        Ortada çökme olursa ya ikisi birden yazılır ya hiçbiri.
-        dossier.saved sadece commit başarılı olduktan sonra ilerler.
+        """Writes the new journal events and the run row in ONE transaction and ONE commit.
+        If it crashes halfway, either both are written or neither.
+        dossier.saved only moves forward after the commit succeeded.
         """
         new_events = dossier.events[dossier.saved:]
         values = self._run_values(

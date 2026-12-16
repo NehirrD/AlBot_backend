@@ -111,10 +111,12 @@ class AgentFacade:
         """Marks a run failed unless it already finished. True = the run was changed."""
         return await self.repository.fail_run(run_id, reason)
 
-    async def _run_from_database(self, run_id: UUID, after_step=None) -> tuple[ContextDossier, Step]:
+    async def _run_from_database(self, run_id: UUID,
+                                 after_step=None) -> tuple[ContextDossier, Step | None]:
         """Rebuilds the run from the journal and continues it. Shared by the worker and HTTP resume.
         ``after_step`` is called after every finished step (the worker uses it to renew its lease).
-        Returns the dossier (for callers that report on it) and the final step.
+        Returns the dossier (for callers that report on it) and the final step
+        (None when the lease was lost and another worker owns the run now).
         """
         dossier = await self.repository.load_dossier(run_id)
         if dossier is None:
@@ -196,10 +198,11 @@ class AgentFacade:
         dossier = await self.repository.load_dossier(run_id)
         if dossier is None:
             raise NotFoundError("Run not found")
-        # Journal'ın sonu artık eski "failed" olmaz, yeni bağlanan SSE kapanmaz.
+        # The journal no longer ends with the old "failed", so a newly connected SSE stays open.
+        # The orchestrator's first save (status=running) writes this event through
+        # egress, the database and Redis, and clears the old last_error / finished_at.
         dossier.add("run_resumed", "orchestrator", dossier.state.current_step,
                     public_message="Arama yeniden başlatıldı.")
-        await self.repository.save_checkpoint(dossier, status=RunStatus.RUNNING)
         final = await self.orchestrator.run(dossier)
         return {"run_id": run_id, "resumed_from": dossier.events[0]["seq"], "final_step": final}
 

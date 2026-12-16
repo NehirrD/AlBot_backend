@@ -15,7 +15,7 @@ How to add a new step
            name = Step.MY_STEP
 
            async def run(self, context_dossier, ctx, progress):
-               earlier = context_dossier.get(Step.PLAN)   # read earlier results
+               filters = context_dossier.state.filters   # read earlier results from the snapshot
                ...
                return StepResult(data={...}, summary="...", public_message="...")
 

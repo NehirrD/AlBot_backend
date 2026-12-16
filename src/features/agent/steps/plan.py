@@ -8,7 +8,7 @@ class PlanStep(BaseStep):
 
     async def run(self, context_dossier, ctx, progress):
         state = context_dossier.state
-        # round > 1 ve önceki filtreler varsa bu bir yeniden planlama turudur
+        # round > 1 and earlier filters exist -> this is a re-plan round
         replanning = state.round > 1 and state.filters is not None
         await progress("Kriterlerini yeniden değerlendiriyorum..." if replanning
                        else "İsteğini analiz ediyorum, bu birkaç saniye sürebilir...")

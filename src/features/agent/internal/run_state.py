@@ -5,20 +5,20 @@ from features.agent.internal.fsm import Step
 
 @dataclass
 class RunState:
-    """Run snapshot: agent_runs.context_snapshot'a yazılır, her adımdan sonra üzerine yazılır.
-    Ürünlerin kendisi deği sadece id'leri tutulur.
+    """Run snapshot: written to agent_runs.context_snapshot and overwritten after every step.
+    Only product ids are kept, not the products themselves.
     """
 
-    current_step: Step = Step.PLAN  # resume buradan devam eder
-    round: int = 1  # plan turu
-    filters: dict | None = None  # PLAN çıktısı
-    product_ids: list[str] = field(default_factory=list)  # COLLECT'in bulduğu ürünler
-    valid_ids: list[str] = field(default_factory=list)  # VALIDATE'ten geçenler
-    # RANK çıktısı: rank product_id score reason
+    current_step: Step = Step.PLAN  # resume continues from here
+    round: int = 1  # plan round
+    filters: dict | None = None  # PLAN output
+    product_ids: list[str] = field(default_factory=list)  # products found by COLLECT
+    valid_ids: list[str] = field(default_factory=list)  # products that passed VALIDATE
+    # RANK output: rank, product_id, score, reason
     recommendations: list[dict] = field(default_factory=list)
-    replan_count: int = 0  # yapılan yeniden planlama sayısı
-    tool_call_count: int = 0  # yapılan tool çağrısı sayısı
-    cost_usd: float = 0.0  # bu run'da harcanan LLM maliyeti
+    replan_count: int = 0  # number of re-plans done
+    tool_call_count: int = 0  # number of tool calls made
+    cost_usd: float = 0.0  # LLM cost spent in this run
 
     def to_dict(self) -> dict:
         return {
@@ -35,7 +35,7 @@ class RunState:
 
     @classmethod
     def from_dict(cls, raw: dict | None) -> "RunState":
-        raw = raw or {}  # yeni queued run'da snapshot boş olmalı
+        raw = raw or {}  # a new queued run has an empty snapshot
         return cls(
             current_step=Step(raw.get("current_step", Step.PLAN.value)),
             round=raw.get("round", 1),

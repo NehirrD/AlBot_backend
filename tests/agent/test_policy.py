@@ -30,7 +30,7 @@ def test_run_state_keeps_counters_through_the_snapshot():
     restored = RunState.from_dict(state.to_dict())
 
     assert (restored.replan_count, restored.tool_call_count, restored.cost_usd) == (2, 5, 0.12)
-    assert RunState.from_dict({}).replan_count == 0  # eski snapshot'lar sayaçsız
+    assert RunState.from_dict({}).replan_count == 0  # old snapshots have no counters
 
 
 def test_checkpoint_copies_the_counters_to_the_run_row():

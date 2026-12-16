@@ -11,7 +11,7 @@ class ContextDossier:
     user_query: str
     state: RunState = field(default_factory=RunState)  #snapshot
     events: list[dict] = field(default_factory=list)  #context_log
-    saved: int = 0  # DB'ye yazılmış event sayısı
+    saved: int = 0  # number of events already written to the DB
 
     @property
     def round(self) -> int:

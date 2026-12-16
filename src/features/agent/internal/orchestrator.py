@@ -1,3 +1,5 @@
+import logging
+
 from features.agent.steps.base import BaseStep
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import DEFAULT_NEXT, Step, check
@@ -8,6 +10,9 @@ from features.agent.models import RunStatus
 from features.agent.internal.run_state import RunState
 from collections.abc import Awaitable, Callable
 from features.agent.internal.policy import RunPolicy
+
+logger = logging.getLogger(__name__)
+
 
 class Orchestrator:
     def __init__(self, steps: list[BaseStep], ctx: StepContext,
@@ -44,9 +49,9 @@ class Orchestrator:
         return progress
 
     def _apply_policy(self, dossier: ContextDossier, current: Step, nxt: Step) -> Step:
-        """Geri dönüşte (VALIDATE -> PLAN) sınırları uygular.
-        Sınır doluysa RANK'a yönlendirir ve journal'a limit_reached yazar.
-        Serbestse sayaçları ilerletir.
+        """Applies the limits when the run loops back (VALIDATE -> PLAN).
+        If a limit is reached, goes to RANK instead and writes limit_reached to the journal.
+        Otherwise advances the counters.
         """
         if not (current == Step.VALIDATE and nxt == Step.PLAN):
             return nxt
@@ -60,23 +65,32 @@ class Orchestrator:
         return nxt
 
     async def _finish(self, dossier: ContextDossier, final: Step, error: str | None = None) -> Step:
-        """Terminal olayı yazar ve run'ı bitirir. Hata durumu status'ta durur, current_step ezilmez."""
+        """Writes the terminal event and finishes the run.
+        A failure is kept in status; current_step is not overwritten.
+        """
         done = final == Step.DONE
         if done:
             dossier.state.current_step = Step.DONE
             dossier.add(RUN_COMPLETED, "orchestrator", final)
         else:
-            # state.current_step'e dokunulmaz: resume hatanın olduğu adımdan devam eder
+            # state.current_step is left alone: resume continues from the step that failed
             dossier.add(RUN_FAILED, "orchestrator", final, summary=error or "",
                         public_message=DEFAULT_FAILED_REASON)
         await self._save(dossier,
-                         step=Step.DONE if done else None,  # FAILED'da current_step yazılmaz
+                         step=Step.DONE if done else None,  # on failure current_step is not written
                          status=RunStatus.COMPLETED if done else RunStatus.FAILED,
                          error=error, finished=True)
         return final
 
     async def run(self, context_dossier: ContextDossier, start: Step | None = None,
-                  after_step: Callable[[], Awaitable[object]] | None = None) -> Step:
+                  after_step: Callable[[], Awaitable[bool]] | None = None) -> Step | None:
+        """Runs the steps until DONE or FAILED and returns the final step.
+
+        ``after_step`` is awaited after every saved step (the worker renews its lease
+        there). If it returns False, another worker owns the run now: the loop stops
+        without marking the run failed and without writing more checkpoints, and
+        None is returned.
+        """
         if not context_dossier.events:
             context_dossier.add("user_message", "user", summary=context_dossier.user_query)
         await self._save(context_dossier, status=RunStatus.RUNNING)
@@ -84,7 +98,10 @@ class Orchestrator:
         while current not in (Step.DONE, Step.FAILED):
             step = self.steps.get(current)
             if step is None:
-                ...
+                context_dossier.add("decision", "orchestrator", current,
+                                    summary=f"{current.value} not implemented, stopping")
+                return await self._finish(context_dossier, Step.FAILED,
+                                          error=f"Step {current.value} is not implemented")
             context_dossier.state.current_step = current
             context_dossier.add("step_started", "orchestrator", current)
             await self._save(context_dossier, step=current)
@@ -97,13 +114,16 @@ class Orchestrator:
                 nxt = self._apply_policy(context_dossier, current, nxt)
                 check(current, nxt)
                 context_dossier.state.current_step = nxt
-                # step_finished + snapshot + current_step=nxt tek commit
+                # step_finished + snapshot + current_step=nxt in one commit
                 await self._save(context_dossier, step=nxt)
             except Exception as e:
                 context_dossier.add("error", "orchestrator", current, summary=str(e))
                 return await self._finish(context_dossier, Step.FAILED, error=str(e))
-            if after_step is not None:
-                await after_step()  # adım bitti ve kaydedildi -> lease'i yenile
+            # The step is finished and saved -> renew the lease.
+            if after_step is not None and not await after_step():
+                logger.warning("run=%s lease lost after step=%s, another worker owns it now; "
+                               "stopping", context_dossier.run_id, current.value)
+                return None
             current = nxt
 
         if current == Step.DONE and self.repository is not None:
@@ -120,7 +140,7 @@ class Orchestrator:
         return await self._finish(context_dossier, current)
 
     async def _final_recommendations(self, state: RunState) -> list[dict]:
-        """Snapshot'taki id'leri ürünlere çevirir - save_recommendations ürünün tamamını ister."""
+        """Turns the snapshot ids into products (save_recommendations needs full products)."""
         products = {str(p["id"]): p for p in await self.ctx.dataset.get_many(
             [r["product_id"] for r in state.recommendations])}
         return [

@@ -1,4 +1,4 @@
-**# Architecture
+# Architecture
 
 This document describes how the Albot backend is organized and why. Table details live in `database.md`. The HTTP contract for the frontend lives in `api-contract.md`.
 
@@ -518,4 +518,4 @@ The tool layer has its own errors (`ToolError` and subclasses in `internal/tool_
 7. Redis progress + SSE endpoint (**done**, under `/agent/runs/{id}/events`), remaining `/api/runs` endpoints per `api-contract.md`.
 8. Laptop category profile, then the `web_search` tool and real COLLECT. **Profile and `web_search` built; wiring them into the steps and real COLLECT remain.**
 9. Re-plan limit, budget cap, then RESEARCH with the 8-tool-call limit.
-10. Furniture and clothing profiles.**
+10. Furniture and clothing profiles.

@@ -8,6 +8,7 @@ from uuid import uuid4
 from sqlalchemy.dialects import postgresql
 
 from features.agent.internal.repository import AgentRepository
+from features.agent.models import RunStatus
 
 
 def _sql(run_id) -> str:
@@ -49,3 +50,10 @@ def test_renew_only_extends_the_lease_of_the_owner_of_a_running_run():
     assert "agent_runs.claimed_by = 'host-a:123'" in sql
     assert "agent_runs.status = 'running'" in sql
     assert sql.endswith("RETURNING agent_runs.id")
+
+
+def test_running_status_clears_an_earlier_failure():
+    values = AgentRepository._run_values(current_step=None, status=RunStatus.RUNNING,
+                                         last_error=None, finished=False, snapshot=None)
+
+    assert values == {"status": RunStatus.RUNNING, "last_error": None, "finished_at": None}
