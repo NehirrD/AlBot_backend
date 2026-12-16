@@ -1,4 +1,7 @@
-"""AgentFacade.start_run, POST /agent/runs and the ownership checks of the run endpoints. No DB, no real RabbitMQ."""
+"""AgentFacade.start_run, POST /agent/runs and the ownership checks of the run endpoints.
+
+No DB, no real RabbitMQ.
+"""
 
 import asyncio
 from uuid import UUID, uuid4

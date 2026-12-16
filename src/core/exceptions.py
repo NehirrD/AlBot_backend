@@ -1,4 +1,5 @@
-# Defines framework-independent error classes such as NotFoundError and ForbiddenError that the HTTP layer maps to status codes.
+# Defines framework-independent error classes such as NotFoundError and ForbiddenError
+# that the HTTP layer maps to status codes.
 # The mapping to HTTP status codes lives in main.py.
 
 

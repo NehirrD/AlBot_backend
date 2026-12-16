@@ -7,7 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 # Requests:
 
 
-# Handles pagination (_start, _end) and sorting (_sort, _order) for Refine admin tables (max 150 items).
+# Handles pagination (_start, _end) and sorting (_sort, _order) for Refine admin tables
+# (max 150 items).
 class AdminListQuery(BaseModel):
     model_config = ConfigDict(populate_by_name=True)  #
     start: int = Field(default=0, ge=0, alias="_start")  # first row to return

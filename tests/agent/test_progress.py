@@ -1,4 +1,7 @@
-"""Live progress building blocks: public events, replay + live merge, SSE frames. No Redis, no DB."""
+"""Live progress building blocks: public events, replay + live merge, SSE frames.
+
+No Redis, no DB.
+"""
 
 import asyncio
 import json

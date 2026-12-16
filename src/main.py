@@ -1,4 +1,5 @@
-# Creates the FastAPI app, registers the feature routers and exception handlers, and serves as the application entry point.
+# Creates the FastAPI app, registers the feature routers and exception handlers,
+# and serves as the application entry point.
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request

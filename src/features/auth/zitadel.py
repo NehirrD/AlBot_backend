@@ -22,12 +22,11 @@ def verify_token(token: str) -> dict:
         )
 
     except jwt.PyJWTError as e:
-        raise UnauthorizedError(f"Invalid token: {e}")
+        raise UnauthorizedError(f"Invalid token: {e}") from e
 
 
 # Reads the role names from the token's roles claim and returns them as a set.
 def roles_from(claims: dict) -> set[str]:
     roles = set(claims.get(ROLES_CLAIM, {}).keys())
-    return roles or {
-        "user"
-    }  # yeni kayıt olan herkes user ile başlar, adminlik zitadel de elle girilir.
+    # yeni kayıt olan herkes user ile başlar, adminlik zitadel de elle girilir.
+    return roles or {"user"}

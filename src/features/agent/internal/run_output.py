@@ -27,7 +27,10 @@ class RunOutput:
         self.bus = bus  # RedisProgressBus or a fake; None = no live progress (e.g. some tests)
 
     async def check_text(self, text: str) -> str | None:
-        """Runs the egress pipeline. Returns the (maybe masked) text, or None if a guard blocked it."""
+        """Runs the egress pipeline.
+
+        Returns the (maybe masked) text, or None if a guard blocked it.
+        """
         result = await self.egress.run(GuardPayload(text=text))
         if not result.passed:
             logger.warning(
@@ -37,7 +40,10 @@ class RunOutput:
         return result.payload.text
 
     async def check_events(self, events: list[dict]) -> None:
-        """Checks the ``public_message`` of each journal event, in place. Blocked = not shown (None)."""
+        """Checks the ``public_message`` of each journal event, in place.
+
+        Blocked = not shown (None).
+        """
         for event in events:
             if event.get("public_message"):
                 event["public_message"] = await self.check_text(event["public_message"])

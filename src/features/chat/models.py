@@ -22,14 +22,14 @@ from sqlalchemy.orm import Mapped, mapped_column
 from core.database import Base
 
 
-class MessageRole(str, enum.Enum):
+class MessageRole(enum.StrEnum):
     USER = "user"
     ASSISTANT = "assistant"
     SYSTEM = "system"
     TOOL = "tool"
 
 
-class SessionStatus(str, enum.Enum):
+class SessionStatus(enum.StrEnum):
     ACTIVE = "active"
     ARCHIEVED = "archived"
 

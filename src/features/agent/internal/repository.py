@@ -263,7 +263,9 @@ class AgentRepository:
             return await db.get(AgentRun, run_id)
 
     async def run_belongs_to(self, run_id: UUID, user_sub: str) -> bool:
-        """True when the job exists and its chat session belongs to the user with this token ``sub``."""
+        """True when the job exists and its chat session belongs to the user with this
+        token ``sub``.
+        """
         async with SessionLocal() as db:
             found = (
                 await db.execute(

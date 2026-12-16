@@ -50,7 +50,10 @@ class PlanStep(BaseStep):
 
         return StepResult(
             data={"filters": state.filters, "replan": replanning},
-            summary=f"use_case={filters.use_case}, requirements={filters.requirements}, max_price={filters.max_price}",
+            summary=(
+                f"use_case={filters.use_case}, requirements={filters.requirements}, "
+                f"max_price={filters.max_price}"
+            ),
             public_message=message,
             llm_calls=result.calls,
         )

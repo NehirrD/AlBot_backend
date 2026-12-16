@@ -34,7 +34,9 @@ class RedisProgressBus:
         self.idle_seconds = idle_seconds
 
     async def publish(self, run_id: UUID, event: dict) -> None:
-        """Sends one public event (see ``progress.to_public_event``) to everyone watching the run."""
+        """Sends one public event (see ``progress.to_public_event``) to everyone watching
+        the run.
+        """
         await self.redis.publish(run_channel(run_id), json.dumps(event, ensure_ascii=False))
 
     @asynccontextmanager

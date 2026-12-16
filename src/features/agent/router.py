@@ -33,7 +33,10 @@ async def start_run(
 
 
 def parse_last_event_id(value: str | None) -> int:
-    """``Last-Event-ID`` is the last seq the client saw. Missing or invalid = start from the beginning."""
+    """``Last-Event-ID`` is the last seq the client saw.
+
+    Missing or invalid = start from the beginning.
+    """
     try:
         return max(int(value), 0) if value else 0
     except ValueError:
@@ -60,7 +63,9 @@ async def stream_run_events(
     user: CurrentUser = Depends(get_current_user),
     facade: AgentFacade = Depends(get_agent_facade),
 ):
-    """Live progress of one run (SSE). Owner only, 404 otherwise. See docs/api-contract.md, section 5.
+    """Live progress of one run (SSE). Owner only, 404 otherwise.
+
+    See docs/api-contract.md, section 5.
 
     Needs the normal Bearer header, so browsers must use a fetch-based SSE client
     (the built-in EventSource cannot send headers).
@@ -107,7 +112,10 @@ async def resume_run(
     user: CurrentUser = Depends(get_current_user),
     facade: AgentFacade = Depends(get_agent_facade),
 ):
-    """Rebuilds a crashed or failed job from the database and continues from its last step. Owner only."""
+    """Rebuilds a crashed or failed job from the database and continues from its last step.
+
+    Owner only.
+    """
     return await facade.resume_run(run_id, user.sub)
 
 

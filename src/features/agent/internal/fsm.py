@@ -1,8 +1,8 @@
 # A list of steps and the possible transitions from one step to another
-from enum import Enum
+from enum import StrEnum
 
 
-class Step(str, Enum):
+class Step(StrEnum):
     PLAN = "plan"
     COLLECT = "collect"
     VALIDATE = "validate"

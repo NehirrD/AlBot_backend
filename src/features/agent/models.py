@@ -22,7 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from core.database import Base
 
 
-class RunStatus(str, enum.Enum):
+class RunStatus(enum.StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
     WAITING_USER = "waiting_user"

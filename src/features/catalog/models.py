@@ -23,7 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from core.database import Base
 
 
-class StockStatus(str, enum.Enum):
+class StockStatus(enum.StrEnum):
     IN_STOCK = "in_stock"
     OUT_OF_STOCK = "out_of_stock"
     UNKNOWN = "unknown"

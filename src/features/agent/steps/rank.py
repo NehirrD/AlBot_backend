@@ -34,7 +34,10 @@ class RankStep(BaseStep):
             return StepResult(
                 data={"count": 0},
                 summary="no products to rank",
-                public_message="Kriterlerine uyan laptop bulamadım. İsteğini biraz değiştirip tekrar deneyebilirsin.",
+                public_message=(
+                    "Kriterlerine uyan laptop bulamadım. "
+                    "İsteğini biraz değiştirip tekrar deneyebilirsin."
+                ),
             )
 
         note = "ranked by LLM"

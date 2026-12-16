@@ -2,8 +2,10 @@
 
 The whole flow (see docs/architecture.md, "Live progress")::
 
-    worker:  step result -> EgressPipeline -> context_log (journal, gives seq) -> Redis "run:{id}:events"
-    API SSE: subscribe to Redis -> replay context_log (seq > Last-Event-ID) -> live events, skip seen seq
+    worker:  step result -> EgressPipeline -> context_log (journal, gives seq)
+             -> Redis "run:{id}:events"
+    API SSE: subscribe to Redis -> replay context_log (seq > Last-Event-ID)
+             -> live events, skip seen seq
 
 Everything in this file is plain Python (no Redis, no database), so it is easy to test.
 The Redis side lives in ``progress_bus.py``.

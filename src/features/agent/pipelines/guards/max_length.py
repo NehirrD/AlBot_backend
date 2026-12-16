@@ -12,6 +12,7 @@ class MaxLengthGuard(Guard):
     async def check(self, payload: GuardPayload) -> GuardResult:
         if len(payload.text) > self.max_chars:
             return GuardResult.block(
-                f"Message is too long ({len(payload.text)} characters, the limit is {self.max_chars})."
+                f"Message is too long ({len(payload.text)} characters, "
+                f"the limit is {self.max_chars})."
             )
         return GuardResult.ok()

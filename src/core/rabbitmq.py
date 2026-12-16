@@ -43,7 +43,8 @@ MAX_DELIVERIES = 5
 
 AGENT_RUNS_DLX = RabbitExchange(
     "agent_runs.dlx",
-    type=ExchangeType.FANOUT,  # fanout: every bound queue gets every dead message, no routing key needed
+    # fanout: every bound queue gets every dead message, no routing key needed
+    type=ExchangeType.FANOUT,
     durable=True,
 )
 
@@ -105,5 +106,6 @@ class RunPublisher:
         await self.broker.publish(
             RunRequested(run_id=run_id),
             queue=AGENT_RUNS_QUEUE,
-            persist=True,  # survive a RabbitMQ restart (quorum queues store messages on disk anyway)
+            # survive a RabbitMQ restart (quorum queues store messages on disk anyway)
+            persist=True,
         )

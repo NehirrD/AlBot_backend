@@ -64,7 +64,10 @@ class AgentFacade:
         self.progress_bus = progress_bus
 
     async def _check_message(self, message: str, user_sub: str) -> str:
-        """Runs the ingress pipeline. Returns the (maybe cleaned) text or raises ValidationError (422)."""
+        """Runs the ingress pipeline.
+
+        Returns the (maybe cleaned) text or raises ValidationError (422).
+        """
         checked = await self.ingress.run(
             GuardPayload(text=message, metadata={"user_sub": user_sub})
         )
@@ -223,7 +226,10 @@ class AgentFacade:
         return {"run_id": run_id, "resumed_from": dossier.events[0]["seq"], "final_step": final}
 
     async def get_run_result(self, run_id: UUID, user_sub: str) -> RunResultResponse:
-        """The job plus its recommendations, read from the database with real product ids. Owner only."""
+        """The job plus its recommendations, read from the database with real product ids.
+
+        Owner only.
+        """
         job = await self._get_owned_run(run_id, user_sub)
         rows = await self.repository.get_recommendations(run_id)
         recs = [
