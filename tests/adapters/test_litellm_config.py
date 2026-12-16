@@ -2,7 +2,6 @@ from pathlib import Path
 
 import yaml
 
-
 CONFIG_PATH = Path(__file__).parents[2] / "docker" / "litellm" / "config.yaml"
 
 

@@ -9,6 +9,7 @@ publishing never gets that message. That is fine, because the journal
 
 Tests use a fake with the same two methods (see ``tests/agent/fakes.py``).
 """
+
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -33,7 +34,9 @@ class RedisProgressBus:
         self.idle_seconds = idle_seconds
 
     async def publish(self, run_id: UUID, event: dict) -> None:
-        """Sends one public event (see ``progress.to_public_event``) to everyone watching the run."""
+        """Sends one public event (see ``progress.to_public_event``) to everyone watching
+        the run.
+        """
         await self.redis.publish(run_channel(run_id), json.dumps(event, ensure_ascii=False))
 
     @asynccontextmanager
@@ -62,6 +65,7 @@ class RedisProgressBus:
 
     async def _listen(self, pubsub: PubSub) -> AsyncIterator[dict | None]:
         while True:
-            message = await pubsub.get_message(ignore_subscribe_messages=True,
-                                               timeout=self.idle_seconds)
+            message = await pubsub.get_message(
+                ignore_subscribe_messages=True, timeout=self.idle_seconds
+            )
             yield json.loads(message["data"]) if message else None

@@ -7,7 +7,9 @@ from adapters.searxng.searxng_adapter import SearxngAdapter, SearxngError
 
 
 def _adapter(handler) -> SearxngAdapter:
-    client = httpx.AsyncClient(base_url="http://searxng.test", transport=httpx.MockTransport(handler))
+    client = httpx.AsyncClient(
+        base_url="http://searxng.test", transport=httpx.MockTransport(handler)
+    )
     return SearxngAdapter(client=client)
 
 
@@ -16,24 +18,34 @@ def test_search_returns_hits():
         assert request.url.path == "/search"
         assert request.url.params["q"] == "rtx laptop"
         assert request.url.params["format"] == "json"
-        return httpx.Response(200, json={"results": [
-            {"title": "A", "url": "https://a.test", "content": "snippet a"},
-            {"title": "no url"},
-            {"title": "B", "url": "https://b.test"},
-            {"title": "C", "url": "https://c.test"},
-        ]})
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {"title": "A", "url": "https://a.test", "content": "snippet a"},
+                    {"title": "no url"},
+                    {"title": "B", "url": "https://b.test"},
+                    {"title": "C", "url": "https://c.test"},
+                ]
+            },
+        )
 
     hits = asyncio.run(_adapter(handler).search("rtx laptop", limit=2))
 
-    assert [(h.title, h.url, h.snippet) for h in hits] == [("A", "https://a.test", "snippet a"),
-                                                         ("B", "https://b.test", "")]
+    assert [(h.title, h.url, h.snippet) for h in hits] == [
+        ("A", "https://a.test", "snippet a"),
+        ("B", "https://b.test", ""),
+    ]
 
 
-@pytest.mark.parametrize("response", [
-    httpx.Response(500),
-    httpx.Response(200, text="not json"),
-    httpx.Response(200, json={"unexpected": True}),
-])
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(500),
+        httpx.Response(200, text="not json"),
+        httpx.Response(200, json={"unexpected": True}),
+    ],
+)
 def test_bad_responses_raise_adapter_error(response):
     with pytest.raises(SearxngError):
         asyncio.run(_adapter(lambda request: response).search("q"))

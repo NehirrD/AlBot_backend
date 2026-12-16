@@ -4,6 +4,7 @@ The handler logic is tested by calling ``process_*`` directly with fakes. Two
 tests also push a message through FastStream's in-memory ``TestRabbitBroker``
 to check the subscriber wiring. Nothing here talks to RabbitMQ or PostgreSQL.
 """
+
 import asyncio
 import json
 
@@ -41,7 +42,9 @@ def test_skips_and_acks_when_the_claim_fails():
     run_id = repository.add_run(RunStatus.RUNNING)  # another worker holds a valid lease
     facade = make_facade(repository=repository, orchestrator=orchestrator)
 
-    asyncio.run(agent_worker.process_run_requested(_body(run_id), facade, WORKER))  # no exception = ack
+    asyncio.run(
+        agent_worker.process_run_requested(_body(run_id), facade, WORKER)
+    )  # no exception = ack
 
     assert orchestrator.ran == []
     assert repository.failed == []  # the other worker's run is left alone
@@ -53,7 +56,9 @@ def test_unknown_run_is_permanent_marks_failed_and_acks():
     missing = repository.add_run()
     del repository.runs[missing]
 
-    asyncio.run(agent_worker.process_run_requested(_body(missing), facade, WORKER))  # no exception = ack
+    asyncio.run(
+        agent_worker.process_run_requested(_body(missing), facade, WORKER)
+    )  # no exception = ack
 
     assert orchestrator.ran == []
     [(run_id, error)] = repository.failed
@@ -73,8 +78,9 @@ def test_invalid_payload_is_acked_without_touching_anything():
 def test_transient_error_rejects_with_requeue_and_releases_the_lease():
     repository = FakeRepository()
     run_id = repository.add_run()
-    facade = make_facade(repository=repository,
-                         orchestrator=FakeOrchestrator(error=ConnectionError("db down")))
+    facade = make_facade(
+        repository=repository, orchestrator=FakeOrchestrator(error=ConnectionError("db down"))
+    )
 
     with pytest.raises(RejectMessage) as excinfo:
         asyncio.run(agent_worker.process_run_requested(_body(run_id), facade, WORKER))
@@ -113,7 +119,9 @@ def test_subscribers_listen_to_the_declared_topology():
     assert set(subscribers) == {AGENT_RUNS_QUEUE.name, AGENT_RUNS_DLQ.name}
     assert subscribers[AGENT_RUNS_DLQ.name].exchange == AGENT_RUNS_DLX
     assert AGENT_RUNS_QUEUE.arguments == {
-        "x-queue-type": "quorum", "x-delivery-limit": 5, "x-dead-letter-exchange": "agent_runs.dlx",
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 5,
+        "x-dead-letter-exchange": "agent_runs.dlx",
     }
     assert agent_worker.broker.subscribers[0].channel.prefetch_count == 1
 
@@ -121,8 +129,11 @@ def test_subscribers_listen_to_the_declared_topology():
 def test_message_through_test_broker_runs_the_orchestrator(monkeypatch):
     repository, orchestrator = FakeRepository(), FakeOrchestrator()
     run_id = repository.add_run()
-    monkeypatch.setattr(agent_worker, "get_facade",
-                        lambda: make_facade(repository=repository, orchestrator=orchestrator))
+    monkeypatch.setattr(
+        agent_worker,
+        "get_facade",
+        lambda: make_facade(repository=repository, orchestrator=orchestrator),
+    )
 
     async def scenario():
         async with TestRabbitBroker(agent_worker.broker) as broker:

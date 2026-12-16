@@ -1,7 +1,8 @@
-#A list of steps and the possible transitions from one step to another
-from enum import Enum
+# A list of steps and the possible transitions from one step to another
+from enum import StrEnum
 
-class Step(str, Enum):
+
+class Step(StrEnum):
     PLAN = "plan"
     COLLECT = "collect"
     VALIDATE = "validate"
@@ -9,15 +10,21 @@ class Step(str, Enum):
     DONE = "done"
     FAILED = "failed"
 
-#for permissions:
+
+# for permissions:
 TRANSITIONS = {
     Step.PLAN: {Step.COLLECT, Step.FAILED},
     Step.COLLECT: {Step.VALIDATE, Step.FAILED},
     Step.VALIDATE: {Step.RANK, Step.PLAN, Step.FAILED},
     Step.RANK: {Step.DONE, Step.FAILED},
 }
-DEFAULT_NEXT = {Step.PLAN: Step.COLLECT, Step.COLLECT: Step.VALIDATE,
-                Step.VALIDATE: Step.RANK, Step.RANK: Step.DONE}
+DEFAULT_NEXT = {
+    Step.PLAN: Step.COLLECT,
+    Step.COLLECT: Step.VALIDATE,
+    Step.VALIDATE: Step.RANK,
+    Step.RANK: Step.DONE,
+}
+
 
 def check(cur: Step, nxt: Step) -> None:
     if nxt not in TRANSITIONS.get(cur, set()):

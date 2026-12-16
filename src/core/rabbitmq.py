@@ -22,6 +22,7 @@ Why the queues look like this (see docs/architecture.md, "RabbitMQ rules"):
 Constructing a ``RabbitBroker`` does not open a connection. Only ``connect()`` /
 ``start()`` do, so importing this module is safe in tests.
 """
+
 from functools import cache
 from uuid import UUID
 
@@ -42,7 +43,8 @@ MAX_DELIVERIES = 5
 
 AGENT_RUNS_DLX = RabbitExchange(
     "agent_runs.dlx",
-    type=ExchangeType.FANOUT,  # fanout: every bound queue gets every dead message, no routing key needed
+    # fanout: every bound queue gets every dead message, no routing key needed
+    type=ExchangeType.FANOUT,
     durable=True,
 )
 
@@ -104,5 +106,6 @@ class RunPublisher:
         await self.broker.publish(
             RunRequested(run_id=run_id),
             queue=AGENT_RUNS_QUEUE,
-            persist=True,  # survive a RabbitMQ restart (quorum queues store messages on disk anyway)
+            # survive a RabbitMQ restart (quorum queues store messages on disk anyway)
+            persist=True,
         )

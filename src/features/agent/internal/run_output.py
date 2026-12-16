@@ -10,6 +10,7 @@ The orchestrator uses it in this order for every save (docs/architecture.md, sec
 The final result (recommendation reasons) goes through ``check_recommendations()``
 before it is saved.
 """
+
 import logging
 from uuid import UUID
 
@@ -26,15 +27,23 @@ class RunOutput:
         self.bus = bus  # RedisProgressBus or a fake; None = no live progress (e.g. some tests)
 
     async def check_text(self, text: str) -> str | None:
-        """Runs the egress pipeline. Returns the (maybe masked) text, or None if a guard blocked it."""
+        """Runs the egress pipeline.
+
+        Returns the (maybe masked) text, or None if a guard blocked it.
+        """
         result = await self.egress.run(GuardPayload(text=text))
         if not result.passed:
-            logger.warning("egress blocked a message (guard=%s): %s", result.blocked_by, result.reason)
+            logger.warning(
+                "egress blocked a message (guard=%s): %s", result.blocked_by, result.reason
+            )
             return None
         return result.payload.text
 
     async def check_events(self, events: list[dict]) -> None:
-        """Checks the ``public_message`` of each journal event, in place. Blocked = not shown (None)."""
+        """Checks the ``public_message`` of each journal event, in place.
+
+        Blocked = not shown (None).
+        """
         for event in events:
             if event.get("public_message"):
                 event["public_message"] = await self.check_text(event["public_message"])
@@ -64,4 +73,6 @@ class RunOutput:
             try:
                 await self.bus.publish(run_id, public)
             except Exception:
-                logger.exception("run=%s seq=%s could not publish progress to Redis", run_id, event["seq"])
+                logger.exception(
+                    "run=%s seq=%s could not publish progress to Redis", run_id, event["seq"]
+                )

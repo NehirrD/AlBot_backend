@@ -1,4 +1,8 @@
-"""AgentFacade.start_run, POST /agent/runs and the ownership checks of the run endpoints. No DB, no real RabbitMQ."""
+"""AgentFacade.start_run, POST /agent/runs and the ownership checks of the run endpoints.
+
+No DB, no real RabbitMQ.
+"""
+
 import asyncio
 from uuid import UUID, uuid4
 
@@ -12,11 +16,16 @@ from features.agent import registration
 from features.agent.models import RunStatus
 from features.auth.dependencies import CurrentUser, get_current_user
 from tests.agent.fakes import (
-    FakeOrchestrator, FakePublisher, FakeRepository, FakeSessions, make_facade,
+    FakeOrchestrator,
+    FakePublisher,
+    FakeRepository,
+    FakeSessions,
+    make_facade,
 )
 
 USER = CurrentUser(sub="u1", email="u1@example.com", roles={"user"})
 STRANGER = CurrentUser(sub="u2", email="u2@example.com", roles={"user"})
+
 
 def test_start_run_publishes_run_requested_with_the_run_id():
     # A fresh broker with a test subscriber standing in for the worker.
@@ -59,7 +68,9 @@ def test_start_run_reuses_the_given_session_id():
 
 def test_ingress_block_publishes_nothing_and_creates_nothing():
     repository, publisher, sessions = FakeRepository(), FakePublisher(), FakeSessions()
-    facade = make_facade(repository=repository, publisher=publisher, sessions=sessions, max_chars=10)
+    facade = make_facade(
+        repository=repository, publisher=publisher, sessions=sessions, max_chars=10
+    )
 
     with pytest.raises(ValidationError, match="too long"):
         asyncio.run(facade.start_run(USER, "x" * 11))
@@ -98,7 +109,9 @@ def test_post_runs_returns_202_with_run_id_and_session_id():
     app = _override(make_facade(publisher=publisher))
     try:
         # No `with TestClient(...)`: the lifespan (real RabbitMQ connect) must not run.
-        response = TestClient(app).post("/agent/runs", json={"message": "laptop", "session_id": None})
+        response = TestClient(app).post(
+            "/agent/runs", json={"message": "laptop", "session_id": None}
+        )
     finally:
         app.dependency_overrides.clear()
 
@@ -120,7 +133,9 @@ def test_post_runs_returns_422_when_ingress_blocks():
     assert response.status_code == 422
     assert publisher.published == []
 
+
 # ---- ownership of the run endpoints: a stranger gets 404 (never 403) ----
+
 
 def _owned_run(status: RunStatus = RunStatus.QUEUED):
     repository = FakeRepository()
@@ -182,12 +197,15 @@ def test_owner_resume_works_and_completed_run_is_refused():
         asyncio.run(facade.resume_run(run_id, "u1"))
 
 
-@pytest.mark.parametrize("method,path", [
-    ("get", "/agent/runs/{id}"),
-    ("get", "/agent/runs/{id}/history"),
-    ("get", "/agent/runs/{id}/result"),
-    ("post", "/agent/runs/{id}/resume"),
-])
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("get", "/agent/runs/{id}"),
+        ("get", "/agent/runs/{id}/history"),
+        ("get", "/agent/runs/{id}/result"),
+        ("post", "/agent/runs/{id}/resume"),
+    ],
+)
 def test_stranger_gets_404_over_http(method, path):
     facade, _, run_id = _owned_run(status=RunStatus.FAILED)
     app = _override(facade, STRANGER)

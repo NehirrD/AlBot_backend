@@ -1,0 +1,4 @@
+# Mass reformat with Ruff (format + safe lint fixes). git blame skips these commits
+# when blame.ignoreRevsFile is set: git config blame.ignoreRevsFile .git-blame-ignore-revs
+f4ab4dbff31f867d5b32d18abfffa91bb34d6432
+e1bdbf6b912549e580dcab3b07f8259a9e95d09f

@@ -35,7 +35,10 @@ def test_run_state_keeps_counters_through_the_snapshot():
 
 def test_checkpoint_copies_the_counters_to_the_run_row():
     values = AgentRepository._run_values(
-        current_step=None, status=None, last_error=None, finished=False,
+        current_step=None,
+        status=None,
+        last_error=None,
+        finished=False,
         snapshot={"replan_count": 2, "tool_call_count": 5, "cost_usd": 0.12},
     )
 

@@ -1,11 +1,9 @@
 {
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff",
-    // Turn these on after the one-time full format, so saving a file
-    // doesn't reformat it and conflict with branches still open.
-    "editor.formatOnSave": false,
+    "editor.formatOnSave": true,
     "editor.codeActionsOnSave": {
-      "source.organizeImports.ruff": "never"
+      "source.organizeImports.ruff": "explicit"
     }
   }
 }

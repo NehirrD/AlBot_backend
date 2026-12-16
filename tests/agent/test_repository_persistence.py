@@ -47,26 +47,26 @@ def run_checkpoint(monkeypatch, dossier, session=None):
     async def session_context():
         yield session
 
-    monkeypatch.setattr(
-        "features.agent.internal.repository.SessionLocal", session_context
-    )
+    monkeypatch.setattr("features.agent.internal.repository.SessionLocal", session_context)
     asyncio.run(AgentRepository().save_checkpoint(dossier))
     return session
 
 
 def test_checkpoint_maps_llm_call_data_to_context_log_fields(monkeypatch):
-    dossier = make_dossier([
-        {
-            "kind": "llm_call",
-            "data": {
-                "model": "albot-cheap",
-                "prompt_tokens": 120,
-                "completion_tokens": 35,
-                "duration_ms": 246,
-                "cost_usd": None,
-            },
-        }
-    ])
+    dossier = make_dossier(
+        [
+            {
+                "kind": "llm_call",
+                "data": {
+                    "model": "albot-cheap",
+                    "prompt_tokens": 120,
+                    "completion_tokens": 35,
+                    "duration_ms": 246,
+                    "cost_usd": None,
+                },
+            }
+        ]
+    )
 
     session = run_checkpoint(monkeypatch, dossier)
 
@@ -83,28 +83,30 @@ def test_checkpoint_maps_llm_call_data_to_context_log_fields(monkeypatch):
 
 
 def test_retry_events_become_separate_context_log_rows(monkeypatch):
-    dossier = make_dossier([
-        {
-            "kind": "llm_call",
-            "data": {
-                "model": "albot-strong",
-                "prompt_tokens": 80,
-                "completion_tokens": 12,
-                "duration_ms": 100,
-                "cost_usd": None,
+    dossier = make_dossier(
+        [
+            {
+                "kind": "llm_call",
+                "data": {
+                    "model": "albot-strong",
+                    "prompt_tokens": 80,
+                    "completion_tokens": 12,
+                    "duration_ms": 100,
+                    "cost_usd": None,
+                },
             },
-        },
-        {
-            "kind": "llm_call",
-            "data": {
-                "model": "albot-strong",
-                "prompt_tokens": 96,
-                "completion_tokens": 10,
-                "duration_ms": 140,
-                "cost_usd": None,
+            {
+                "kind": "llm_call",
+                "data": {
+                    "model": "albot-strong",
+                    "prompt_tokens": 96,
+                    "completion_tokens": 10,
+                    "duration_ms": 140,
+                    "cost_usd": None,
+                },
             },
-        },
-    ])
+        ]
+    )
 
     session = run_checkpoint(monkeypatch, dossier)
 
@@ -116,16 +118,18 @@ def test_retry_events_become_separate_context_log_rows(monkeypatch):
 
 
 def test_missing_llm_usage_stays_none_and_cost_is_converted_to_decimal(monkeypatch):
-    dossier = make_dossier([
-        {
-            "kind": "llm_call",
-            "data": {
-                "model": "albot-cheap",
-                "duration_ms": 8,
-                "cost_usd": 0.012345,
-            },
-        }
-    ])
+    dossier = make_dossier(
+        [
+            {
+                "kind": "llm_call",
+                "data": {
+                    "model": "albot-cheap",
+                    "duration_ms": 8,
+                    "cost_usd": 0.012345,
+                },
+            }
+        ]
+    )
 
     session = run_checkpoint(monkeypatch, dossier)
 
@@ -152,18 +156,20 @@ def test_non_llm_events_keep_existing_persistence_behavior(monkeypatch):
 
 
 def test_checkpoint_does_not_insert_saved_events_twice(monkeypatch):
-    dossier = make_dossier([
-        {
-            "kind": "llm_call",
-            "data": {
-                "model": "albot-cheap",
-                "prompt_tokens": 1,
-                "completion_tokens": 2,
-                "duration_ms": 3,
-                "cost_usd": None,
-            },
-        }
-    ])
+    dossier = make_dossier(
+        [
+            {
+                "kind": "llm_call",
+                "data": {
+                    "model": "albot-cheap",
+                    "prompt_tokens": 1,
+                    "completion_tokens": 2,
+                    "duration_ms": 3,
+                    "cost_usd": None,
+                },
+            }
+        ]
+    )
     session = FakeSession()
 
     run_checkpoint(monkeypatch, dossier, session)
@@ -175,14 +181,16 @@ def test_checkpoint_does_not_insert_saved_events_twice(monkeypatch):
 
 
 def test_llm_call_rows_and_run_row_share_one_transaction(monkeypatch):
-    dossier = make_dossier([
-        {"kind": "step_started", "actor": "orchestrator"},
-        {
-            "kind": "llm_call",
-            "data": {"model": "albot-cheap", "duration_ms": 5, "cost_usd": 0.002},
-        },
-        {"kind": "step_finished", "actor": "orchestrator"},
-    ])
+    dossier = make_dossier(
+        [
+            {"kind": "step_started", "actor": "orchestrator"},
+            {
+                "kind": "llm_call",
+                "data": {"model": "albot-cheap", "duration_ms": 5, "cost_usd": 0.002},
+            },
+            {"kind": "step_finished", "actor": "orchestrator"},
+        ]
+    )
     dossier.state.cost_usd = 0.002
 
     session = run_checkpoint(monkeypatch, dossier)
@@ -195,10 +203,14 @@ def test_llm_call_rows_and_run_row_share_one_transaction(monkeypatch):
 
 def test_llm_call_model_longer_than_the_column_is_cut(monkeypatch):
     long_model = "provider/" + "x" * 80
-    dossier = make_dossier([
-        {"kind": "llm_call", "data": {"alias": "albot-cheap", "model": long_model,
-                                      "duration_ms": 1}},
-    ])
+    dossier = make_dossier(
+        [
+            {
+                "kind": "llm_call",
+                "data": {"alias": "albot-cheap", "model": long_model, "duration_ms": 1},
+            },
+        ]
+    )
 
     row = run_checkpoint(monkeypatch, dossier).rows[0]
 

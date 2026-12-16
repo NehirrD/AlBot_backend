@@ -6,6 +6,7 @@ source of truth: every event is stored in ``context_log`` first.
 Creating the client does not connect; the first command does. So importing
 this module and calling ``get_redis()`` is safe in tests.
 """
+
 from functools import cache
 
 from redis.asyncio import Redis

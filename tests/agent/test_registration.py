@@ -57,9 +57,12 @@ def test_get_category_by_slug():
 
 def _blocking_facade() -> AgentFacade:
     # repository/orchestrator are None: a blocked message must never reach them.
-    return AgentFacade(repository=None, orchestrator=None,
-                       ingress=IngressPipeline([MaxLengthGuard(max_chars=10)]),
-                       egress=registration.build_egress_pipeline())
+    return AgentFacade(
+        repository=None,
+        orchestrator=None,
+        ingress=IngressPipeline([MaxLengthGuard(max_chars=10)]),
+        egress=registration.build_egress_pipeline(),
+    )
 
 
 def test_run_demo_rejects_blocked_message_before_starting_a_run():

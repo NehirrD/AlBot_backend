@@ -3,15 +3,15 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
-from core.config import settings
-from core.database import Base
 
+import features.admin.models  # noqa: F401
+import features.agent.models  # noqa: F401
 import features.auth.models  # noqa: F401
 import features.catalog.models  # noqa: F401
 import features.chat.models  # noqa: F401
-import features.agent.models  # noqa: F401
 import features.search.models  # noqa: F401
-import features.admin.models  # noqa: F401
+from core.config import settings
+from core.database import Base
 
 config = context.config
 if config.config_file_name is not None:

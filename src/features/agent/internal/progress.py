@@ -2,12 +2,15 @@
 
 The whole flow (see docs/architecture.md, "Live progress")::
 
-    worker:  step result -> EgressPipeline -> context_log (journal, gives seq) -> Redis "run:{id}:events"
-    API SSE: subscribe to Redis -> replay context_log (seq > Last-Event-ID) -> live events, skip seen seq
+    worker:  step result -> EgressPipeline -> context_log (journal, gives seq)
+             -> Redis "run:{id}:events"
+    API SSE: subscribe to Redis -> replay context_log (seq > Last-Event-ID)
+             -> live events, skip seen seq
 
 Everything in this file is plain Python (no Redis, no database), so it is easy to test.
 The Redis side lives in ``progress_bus.py``.
 """
+
 from collections.abc import AsyncIterator, Iterable
 from uuid import UUID
 
@@ -46,8 +49,9 @@ def to_public_event(journal_event: dict, run_id: UUID) -> dict | None:
     return None  # internal event (step_started, error, ...): never sent
 
 
-async def replay_then_live(replay: Iterable[dict], live: AsyncIterator[dict | None],
-                           last_seq: int, run_finished: bool) -> AsyncIterator[dict | None]:
+async def replay_then_live(
+    replay: Iterable[dict], live: AsyncIterator[dict | None], last_seq: int, run_finished: bool
+) -> AsyncIterator[dict | None]:
     """Yields the events a client has not seen yet: first the replay, then live ones.
 
     - ``replay``: public events read from ``context_log``, in seq order.

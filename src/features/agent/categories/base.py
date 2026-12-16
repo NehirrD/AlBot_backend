@@ -38,15 +38,16 @@ A rule is a plain function ``(requirements, specs) -> Verdict``:
 - ``UNKNOWN``: the spec is missing on the product page. Never guess; UNKNOWN
   will later trigger extra research instead of dropping the product.
 """
+
 from collections.abc import Callable
 from decimal import Decimal
-from enum import Enum
+from enum import StrEnum
 from typing import ClassVar
 
 from pydantic import BaseModel
 
 
-class Verdict(str, Enum):
+class Verdict(StrEnum):
     PASS = "pass"
     FAIL = "fail"
     UNKNOWN = "unknown"

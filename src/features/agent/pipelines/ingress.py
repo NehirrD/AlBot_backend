@@ -1,4 +1,5 @@
 """IngressPipeline: runs on the user's message before a run starts."""
+
 from features.agent.pipelines.base import Pipeline
 
 

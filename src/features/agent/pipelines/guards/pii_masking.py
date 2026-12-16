@@ -2,6 +2,7 @@
 
 PLACEHOLDER. This is a simple regex example, not a complete PII filter.
 """
+
 import re
 
 from features.agent.pipelines.base import Guard, GuardPayload, GuardResult

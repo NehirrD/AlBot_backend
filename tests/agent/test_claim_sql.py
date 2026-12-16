@@ -3,6 +3,7 @@
 This proves the statement says what we mean. It cannot prove PostgreSQL's
 locking behavior under two racing workers; that needs a real database.
 """
+
 from uuid import uuid4
 
 from sqlalchemy.dialects import postgresql
@@ -38,6 +39,7 @@ def test_claim_sets_running_owner_and_lease_and_returns_the_id():
     assert "lease_until=(now() + make_interval(secs=>900.0))" in sql
     assert sql.endswith("RETURNING agent_runs.id")
 
+
 def test_renew_only_extends_the_lease_of_the_owner_of_a_running_run():
     run_id = uuid4()
     stmt = AgentRepository.renew_statement(run_id, "host-a:123", 300)
@@ -53,7 +55,8 @@ def test_renew_only_extends_the_lease_of_the_owner_of_a_running_run():
 
 
 def test_running_status_clears_an_earlier_failure():
-    values = AgentRepository._run_values(current_step=None, status=RunStatus.RUNNING,
-                                         last_error=None, finished=False, snapshot=None)
+    values = AgentRepository._run_values(
+        current_step=None, status=RunStatus.RUNNING, last_error=None, finished=False, snapshot=None
+    )
 
     assert values == {"status": RunStatus.RUNNING, "last_error": None, "finished_at": None}

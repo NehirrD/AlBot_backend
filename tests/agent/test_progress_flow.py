@@ -3,6 +3,7 @@
 Worker side: step result -> egress -> journal -> Redis publish.
 API side:    ownership check -> subscribe -> replay -> live, as SSE frames.
 """
+
 import asyncio
 from uuid import uuid4
 
@@ -13,8 +14,9 @@ from core.exceptions import NotFoundError
 from features.agent import registration
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
-from features.agent.internal.gateways import StepContext, FakeDataset
+from features.agent.internal.gateways import FakeDataset, StepContext
 from features.agent.internal.orchestrator import Orchestrator
+from features.agent.internal.progress import replay_then_live
 from features.agent.internal.run_output import RunOutput
 from features.agent.models import RunStatus
 from features.agent.pipelines.guards.banned_words import WORD_MASK
@@ -22,7 +24,7 @@ from features.agent.pipelines.guards.pii_masking import EMAIL_MASK
 from features.auth.dependencies import CurrentUser, get_current_user
 from tests.agent.fakes import FakeProgressBus, FakeRepository, JournalRepository, make_facade
 from tests.agent.test_orchestrator_smoke import FakeLLM
-from features.agent.internal.progress import replay_then_live
+
 
 class LeakyLLM(FakeLLM):
     """Puts an e-mail address and a banned word into user-facing text."""
@@ -33,20 +35,24 @@ class LeakyLLM(FakeLLM):
         return raw
 
     async def rank(self, query: str, filters: dict, products: list[dict]) -> dict:
-        return {"recommendations": [{"id": "2", "score": 90, "reason": "Satıcı: satici@example.com"}]}
+        return {
+            "recommendations": [{"id": "2", "score": 90, "reason": "Satıcı: satici@example.com"}]
+        }
 
 
 def run_orchestrator(bus: FakeProgressBus, log: list[str]) -> tuple[JournalRepository, Step]:
     repository = JournalRepository(log)
     output = RunOutput(registration.build_egress_pipeline(), bus)
     steps = registration.build_steps()
-    orchestrator = Orchestrator(steps, StepContext(llm=LeakyLLM(), dataset=FakeDataset()),
-                                repository, output)
+    orchestrator = Orchestrator(
+        steps, StepContext(llm=LeakyLLM(), dataset=FakeDataset()), repository, output
+    )
     dossier = ContextDossier(run_id=uuid4(), session_id=uuid4(), user_query="laptop")
     return repository, asyncio.run(orchestrator.run(dossier))
 
 
 # --- worker side -------------------------------------------------------------
+
 
 def test_progress_is_masked_then_journaled_then_published():
     log: list[str] = []
@@ -90,6 +96,7 @@ def test_redis_down_does_not_fail_the_run():
 
 # --- API side ----------------------------------------------------------------
 
+
 def journal_row(seq: int, kind: str, message: str | None = None) -> dict:
     return {"seq": seq, "kind": kind, "step": "plan", "public_message": message}
 
@@ -98,6 +105,7 @@ def stream(facade, run_id, user_sub="u1", last_seq=0) -> list:
     async def run():
         events = await facade.open_run_events(run_id, user_sub, last_seq)
         return [e async for e in events]
+
     return asyncio.run(run())
 
 
@@ -113,33 +121,56 @@ def test_other_users_run_is_not_found():
 
 def test_subscribes_before_replay_and_merges_without_duplicates():
     repository = FakeRepository()
-    run_id = repository.add_run(status=RunStatus.RUNNING, journal=[
-        journal_row(1, "user_message"), journal_row(2, "step_finished", "plan bitti"),
-        journal_row(3, "step_started"), journal_row(4, "step_finished", "collect bitti"),
-    ])
+    run_id = repository.add_run(
+        status=RunStatus.RUNNING,
+        journal=[
+            journal_row(1, "user_message"),
+            journal_row(2, "step_finished", "plan bitti"),
+            journal_row(3, "step_started"),
+            journal_row(4, "step_finished", "collect bitti"),
+        ],
+    )
     # Redis delivers seq 4 again (published while we read the replay), then new events.
-    bus = FakeProgressBus(log=repository.log, live=[
-        {"seq": 4, "event": "progress", "data": {"seq": 4, "step": "collect", "message": "collect bitti"}},
-        {"seq": 6, "event": "progress", "data": {"seq": 6, "step": "rank", "message": "rank bitti"}},
-        {"seq": 7, "event": "result", "data": {"run_id": str(run_id)}},
-    ])
+    bus = FakeProgressBus(
+        log=repository.log,
+        live=[
+            {
+                "seq": 4,
+                "event": "progress",
+                "data": {"seq": 4, "step": "collect", "message": "collect bitti"},
+            },
+            {
+                "seq": 6,
+                "event": "progress",
+                "data": {"seq": 6, "step": "rank", "message": "rank bitti"},
+            },
+            {"seq": 7, "event": "result", "data": {"run_id": str(run_id)}},
+        ],
+    )
 
     events = stream(make_facade(repository=repository, progress_bus=bus), run_id, last_seq=1)
 
     assert repository.log[:2] == ["subscribe", "replay"]
-    assert [(e["seq"], e["event"]) for e in events] == [(2, "progress"), (4, "progress"),
-                                                         (6, "progress"), (7, "result")]
+    assert [(e["seq"], e["event"]) for e in events] == [
+        (2, "progress"),
+        (4, "progress"),
+        (6, "progress"),
+        (7, "result"),
+    ]
 
 
 def test_sse_endpoint_replays_a_finished_run_and_closes():
     import main
 
     repository = FakeRepository()
-    run_id = repository.add_run(status=RunStatus.COMPLETED, journal=[
-        journal_row(2, "step_finished", "plan bitti"),
-        journal_row(4, "step_finished", "collect bitti"),
-        journal_row(5, "run_completed"),
-    ])
+    run_id = repository.add_run(
+        status=RunStatus.COMPLETED,
+        journal=[
+            journal_row(2, "step_finished", "plan bitti"),
+            journal_row(4, "step_finished", "collect bitti"),
+            journal_row(5, "run_completed"),
+        ],
+    )
     facade = make_facade(repository=repository)
     main.app.dependency_overrides[get_current_user] = lambda: CurrentUser("u1", None, {"user"})
     main.app.dependency_overrides[registration.get_agent_facade] = lambda: facade
@@ -214,9 +245,9 @@ class ResumeRepository(FakeRepository):
         self.checkpoints: list[dict] = []
 
     async def save_checkpoint(self, dossier: ContextDossier, **values) -> None:
-        for event in dossier.events[dossier.saved:]:
+        for event in dossier.events[dossier.saved :]:
             self.log.append(f"journal:{event['seq']}")
-        kinds = [e["kind"] for e in dossier.events[dossier.saved:]]
+        kinds = [e["kind"] for e in dossier.events[dossier.saved :]]
         self.checkpoints.append({"kinds": kinds, **values})
         dossier.saved = len(dossier.events)
 
@@ -228,9 +259,12 @@ def test_resume_writes_run_resumed_through_egress_journal_and_redis():
     repository = ResumeRepository()
     run_id = repository.add_run(status=RunStatus.FAILED)
     bus = FakeProgressBus(log=repository.log)
-    orchestrator = Orchestrator(registration.build_steps(),
-                                StepContext(llm=FakeLLM(), dataset=FakeDataset()),
-                                repository, RunOutput(registration.build_egress_pipeline(), bus))
+    orchestrator = Orchestrator(
+        registration.build_steps(),
+        StepContext(llm=FakeLLM(), dataset=FakeDataset()),
+        repository,
+        RunOutput(registration.build_egress_pipeline(), bus),
+    )
     facade = make_facade(repository=repository, orchestrator=orchestrator, progress_bus=bus)
 
     result = asyncio.run(facade.resume_run(run_id, "u1"))

@@ -5,19 +5,20 @@ HTTP or RabbitMQ acks: it raises errors from ``core/exceptions.py``; ``main.py``
 turns them into status codes and ``workers/agent_worker.py`` turns them into
 ack / reject decisions. Build it with ``registration.build_agent_facade()``.
 """
+
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import TYPE_CHECKING
 from uuid import UUID
 
 from core.exceptions import ConflictError, NotFoundError, ValidationError
-from features.agent.dtos import RunResponse, RunResultResponse, RecommendationResponse
+from features.agent.dtos import RecommendationResponse, RunResponse, RunResultResponse
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.orchestrator import Orchestrator
 from features.agent.internal.progress import replay_then_live, to_public_event
 from features.agent.internal.repository import AgentRepository
 from features.agent.internal.session_setup import ensure_session
-from features.agent.models import ContextLog, RunStatus, AgentRun
+from features.agent.models import AgentRun, ContextLog, RunStatus
 from features.agent.pipelines.base import GuardPayload
 from features.agent.pipelines.egress import EgressPipeline
 from features.agent.pipelines.ingress import IngressPipeline
@@ -40,11 +41,16 @@ SessionSetup = Callable[[str, str | None, UUID | None], Awaitable[UUID]]
 
 
 class AgentFacade:
-    def __init__(self, repository: AgentRepository, orchestrator: Orchestrator,
-                 ingress: IngressPipeline, egress: EgressPipeline,
-                 publisher: "RunPublisher | None" = None,
-                 session_setup: SessionSetup = ensure_session,
-                 progress_bus=None):
+    def __init__(
+        self,
+        repository: AgentRepository,
+        orchestrator: Orchestrator,
+        ingress: IngressPipeline,
+        egress: EgressPipeline,
+        publisher: "RunPublisher | None" = None,
+        session_setup: SessionSetup = ensure_session,
+        progress_bus=None,
+    ):
         self.repository = repository
         self.orchestrator = orchestrator
         self.ingress = ingress
@@ -58,14 +64,20 @@ class AgentFacade:
         self.progress_bus = progress_bus
 
     async def _check_message(self, message: str, user_sub: str) -> str:
-        """Runs the ingress pipeline. Returns the (maybe cleaned) text or raises ValidationError (422)."""
-        checked = await self.ingress.run(GuardPayload(text=message, metadata={"user_sub": user_sub}))
+        """Runs the ingress pipeline.
+
+        Returns the (maybe cleaned) text or raises ValidationError (422).
+        """
+        checked = await self.ingress.run(
+            GuardPayload(text=message, metadata={"user_sub": user_sub})
+        )
         if not checked.passed:
             raise ValidationError(checked.reason)
         return checked.payload.text
 
-    async def start_run(self, user: "CurrentUser", message: str,
-                        session_id: UUID | None = None) -> dict:
+    async def start_run(
+        self, user: "CurrentUser", message: str, session_id: UUID | None = None
+    ) -> dict:
         """Checks the message, stores a queued run and publishes its id. Does not wait for the run.
 
         Order matters: ingress first, so a blocked message creates nothing and
@@ -101,7 +113,8 @@ class AgentFacade:
         try:
             _, final = await self._run_from_database(
                 run_id,
-                after_step=lambda: self.repository.renew_lease(run_id, worker_id, LEASE_SECONDS))
+                after_step=lambda: self.repository.renew_lease(run_id, worker_id, LEASE_SECONDS),
+            )
             return final
         except Exception:
             await self.repository.release_claim(run_id, worker_id)
@@ -111,8 +124,9 @@ class AgentFacade:
         """Marks a run failed unless it already finished. True = the run was changed."""
         return await self.repository.fail_run(run_id, reason)
 
-    async def _run_from_database(self, run_id: UUID,
-                                 after_step=None) -> tuple[ContextDossier, Step | None]:
+    async def _run_from_database(
+        self, run_id: UUID, after_step=None
+    ) -> tuple[ContextDossier, Step | None]:
         """Rebuilds the run from the journal and continues it. Shared by the worker and HTTP resume.
         ``after_step`` is called after every finished step (the worker uses it to renew its lease).
         Returns the dossier (for callers that report on it) and the final step
@@ -157,8 +171,9 @@ class AgentFacade:
         await self._get_owned_run(run_id, user_sub)
         return await self.repository.public_events(run_id)
 
-    async def open_run_events(self, run_id: UUID, user_sub: str,
-                              last_seq: int = 0) -> AsyncIterator[dict | None]:
+    async def open_run_events(
+        self, run_id: UUID, user_sub: str, last_seq: int = 0
+    ) -> AsyncIterator[dict | None]:
         """Checks that the run belongs to the user, then returns its event stream.
 
         The ownership check runs here, before the HTTP response starts, so the
@@ -201,20 +216,31 @@ class AgentFacade:
         # The journal no longer ends with the old "failed", so a newly connected SSE stays open.
         # The orchestrator's first save (status=running) writes this event through
         # egress, the database and Redis, and clears the old last_error / finished_at.
-        dossier.add("run_resumed", "orchestrator", dossier.state.current_step,
-                    public_message="Arama yeniden başlatıldı.")
+        dossier.add(
+            "run_resumed",
+            "orchestrator",
+            dossier.state.current_step,
+            public_message="Arama yeniden başlatıldı.",
+        )
         final = await self.orchestrator.run(dossier)
         return {"run_id": run_id, "resumed_from": dossier.events[0]["seq"], "final_step": final}
 
     async def get_run_result(self, run_id: UUID, user_sub: str) -> RunResultResponse:
-        """The job plus its recommendations, read from the database with real product ids. Owner only."""
+        """The job plus its recommendations, read from the database with real product ids.
+
+        Owner only.
+        """
         job = await self._get_owned_run(run_id, user_sub)
         rows = await self.repository.get_recommendations(run_id)
         recs = [
             RecommendationResponse(
-                rank=rec.rank, score=rec.score, reason=rec.reason,
+                rank=rec.rank,
+                score=rec.score,
+                reason=rec.reason,
                 product=ProductResponse.model_validate(product),
             )
             for rec, product in rows
         ]
-        return RunResultResponse(**RunResponse.model_validate(job).model_dump(), recommendations=recs)
+        return RunResultResponse(
+            **RunResponse.model_validate(job).model_dump(), recommendations=recs
+        )

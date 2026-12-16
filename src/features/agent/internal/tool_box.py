@@ -2,6 +2,7 @@
 
 Tool writers do not need to read this file; see ``tools/base.py`` instead.
 """
+
 import asyncio
 
 from pydantic import ValidationError
@@ -53,4 +54,6 @@ class ToolBox:
         try:
             return await asyncio.wait_for(tool.run(args, self.ctx), timeout=self.timeout_seconds)
         except TimeoutError as error:
-            raise ToolTimeoutError(f"Tool {name} timed out after {self.timeout_seconds}s") from error
+            raise ToolTimeoutError(
+                f"Tool {name} timed out after {self.timeout_seconds}s"
+            ) from error

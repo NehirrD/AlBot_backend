@@ -24,6 +24,7 @@ How to add a new guard
 2. Add ``MyGuard`` to ``INGRESS_GUARDS`` or ``EGRESS_GUARDS`` in
    ``registration.py``. The position in the list is the order it runs in.
 """
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import ClassVar
@@ -83,8 +84,9 @@ class Pipeline:
         for guard in self.guards:
             result = await guard.check(payload)
             if not result.passed:
-                return PipelineResult(passed=False, payload=payload,
-                                      reason=result.reason, blocked_by=guard.name)
+                return PipelineResult(
+                    passed=False, payload=payload, reason=result.reason, blocked_by=guard.name
+                )
             if result.payload is not None:
                 payload = result.payload
         return PipelineResult(passed=True, payload=payload)

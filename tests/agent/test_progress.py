@@ -1,4 +1,8 @@
-"""Live progress building blocks: public events, replay + live merge, SSE frames. No Redis, no DB."""
+"""Live progress building blocks: public events, replay + live merge, SSE frames.
+
+No Redis, no DB.
+"""
+
 import asyncio
 import json
 from uuid import uuid4
@@ -15,7 +19,11 @@ RUN_ID = uuid4()
 
 
 def progress(seq: int) -> dict:
-    return {"seq": seq, "event": "progress", "data": {"seq": seq, "step": "plan", "message": f"m{seq}"}}
+    return {
+        "seq": seq,
+        "event": "progress",
+        "data": {"seq": seq, "step": "plan", "message": f"m{seq}"},
+    }
 
 
 def result(seq: int) -> dict:
@@ -30,38 +38,60 @@ async def as_live(events):
 def collect(replay, live, last_seq=0, run_finished=False) -> list:
     async def run():
         return [e async for e in replay_then_live(replay, as_live(live), last_seq, run_finished)]
+
     return asyncio.run(run())
 
 
 # --- to_public_event ---------------------------------------------------------
 
+
 def test_journal_event_with_public_message_becomes_progress():
-    event = {"seq": 3, "kind": "step_finished", "step": "collect", "public_message": "6 laptop buldum"}
+    event = {
+        "seq": 3,
+        "kind": "step_finished",
+        "step": "collect",
+        "public_message": "6 laptop buldum",
+    }
     assert to_public_event(event, RUN_ID) == {
-        "seq": 3, "event": "progress",
+        "seq": 3,
+        "event": "progress",
         "data": {"seq": 3, "step": "collect", "message": "6 laptop buldum"},
     }
 
 
 def test_internal_journal_events_are_not_public():
     for kind in ("user_message", "step_started", "error"):
-        assert to_public_event({"seq": 1, "kind": kind, "step": None, "public_message": None}, RUN_ID) is None
+        assert (
+            to_public_event({"seq": 1, "kind": kind, "step": None, "public_message": None}, RUN_ID)
+            is None
+        )
 
 
 def test_terminal_journal_events():
-    completed = to_public_event({"seq": 9, "kind": "run_completed", "step": "done", "public_message": None}, RUN_ID)
+    completed = to_public_event(
+        {"seq": 9, "kind": "run_completed", "step": "done", "public_message": None}, RUN_ID
+    )
     assert completed == {"seq": 9, "event": "result", "data": {"run_id": str(RUN_ID)}}
 
     # A failed event always has a reason, even if egress blocked the message.
-    failed = to_public_event({"seq": 9, "kind": "run_failed", "step": "failed", "public_message": None}, RUN_ID)
+    failed = to_public_event(
+        {"seq": 9, "kind": "run_failed", "step": "failed", "public_message": None}, RUN_ID
+    )
     assert failed == {"seq": 9, "event": "failed", "data": {"reason": DEFAULT_FAILED_REASON}}
 
 
 # --- replay_then_live --------------------------------------------------------
 
+
 def test_replay_then_live_drops_duplicates_and_stops_at_terminal_event():
     replay = [progress(2), progress(4)]
-    live = [progress(4), progress(6), None, result(8), progress(10)]  # 4 is a duplicate; 10 comes after the end
+    live = [
+        progress(4),
+        progress(6),
+        None,
+        result(8),
+        progress(10),
+    ]  # 4 is a duplicate; 10 comes after the end
 
     events = collect(replay, live)
 
@@ -85,6 +115,7 @@ def test_terminal_event_in_replay_closes_the_stream():
 
 # --- SSE frames and header ---------------------------------------------------
 
+
 def test_format_sse():
     assert format_sse(progress(2)) == (
         'id: 2\nevent: progress\ndata: {"seq": 2, "step": "plan", "message": "m2"}\n\n'
@@ -100,6 +131,7 @@ def test_parse_last_event_id():
 
 
 # --- RedisProgressBus.publish -----------------------------------------------
+
 
 class RecordingRedis:
     def __init__(self):

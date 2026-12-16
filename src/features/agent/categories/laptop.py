@@ -1,10 +1,15 @@
 """Laptop category: the laptop-specific logic of the demo in CategoryProfile form."""
+
 # Not wired yet: steps/plan.py, steps/validate.py and steps/rank.py still use their own
 # laptop logic and internal/prompts.py. A teammate will switch them to this profile.
 from typing import Literal
 
 from features.agent.categories.base import (
-    BaseRequirements, BaseSpecs, CategoryProfile, Verdict, price_within_budget,
+    BaseRequirements,
+    BaseSpecs,
+    CategoryProfile,
+    Verdict,
+    price_within_budget,
 )
 
 

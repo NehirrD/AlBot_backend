@@ -119,7 +119,13 @@ We use [Ruff](https://docs.astral.sh/ruff/) as the linter and the formatter. It 
 
 In VS Code, install the recommended Ruff extension (`.vscode/extensions.json`). It formats and sorts imports when you save a file.
 
-The existing code is not formatted yet. To avoid merge conflicts, one full `format` and `lint-fix` run will happen after the open branches are merged. Until then, do not reformat files you are not changing.
+Format on save is on in `.vscode/settings.json`, so files are formatted and their imports sorted when you save them. Run `poetry run poe lint` before you push.
+
+The one-time Ruff reformat commits are listed in `.git-blame-ignore-revs`. To make `git blame` skip them, run once in your clone:
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
 
 ## Project layout (short)
 

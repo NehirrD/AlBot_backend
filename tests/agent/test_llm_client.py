@@ -149,9 +149,7 @@ def test_ask_json_validates_response_and_uses_json_mode():
         ('{"answer": 123}', "string_type"),
     ],
 )
-def test_ask_json_retries_validation_errors_and_preserves_each_call(
-    first_content, expected_error
-):
+def test_ask_json_retries_validation_errors_and_preserves_each_call(first_content, expected_error):
     class ExampleSchema(BaseModel):
         answer: str
 
@@ -189,12 +187,10 @@ def test_ask_json_retries_validation_errors_and_preserves_each_call(
             "albot-cheap",
         ]
         assert all(
-            request.response_format == {"type": "json_object"}
-            for request in adapter.requests
+            request.response_format == {"type": "json_object"} for request in adapter.requests
         )
         assert all(
-            request.messages[0].content == "Keep this system prompt"
-            for request in adapter.requests
+            request.messages[0].content == "Keep this system prompt" for request in adapter.requests
         )
         assert adapter.requests[0].messages[1].content == "Original request"
         retry_user = adapter.requests[1].messages[1].content
@@ -234,9 +230,7 @@ def test_ask_json_raises_with_both_attempts_telemetry_after_two_invalid_response
             side_effect=[1.0, 1.005, 2.0, 2.008],
         ):
             with pytest.raises(LLMValidationError, match="after 2 attempts") as raised:
-                await client.ask_json(
-                    "albot-strong", "system prompt", "request", ExampleSchema
-                )
+                await client.ask_json("albot-strong", "system prompt", "request", ExampleSchema)
 
         assert len(adapter.requests) == 2
         assert [request.model for request in adapter.requests] == [
@@ -321,9 +315,7 @@ def test_unsupported_model_alias_is_rejected_before_adapter_call(method):
             if method == "ask_text":
                 await client.ask_text("unknown-model", "system", "user")
             else:
-                await client.ask_json(
-                    "unknown-model", "system", "user", ExampleSchema
-                )
+                await client.ask_json("unknown-model", "system", "user", ExampleSchema)
 
         assert adapter.requests == []
 
@@ -356,10 +348,12 @@ def test_temperature_can_be_overridden():
         answer: str
 
     async def scenario():
-        adapter = FakeLLMAdapter([
-            LLMResponseDto(content="text", model="m"),
-            LLMResponseDto(content='{"answer":"ok"}', model="m"),
-        ])
+        adapter = FakeLLMAdapter(
+            [
+                LLMResponseDto(content="text", model="m"),
+                LLMResponseDto(content='{"answer":"ok"}', model="m"),
+            ]
+        )
         client = LLMClient(adapter)
 
         await client.ask_text("albot-cheap", "system", "user", temperature=0.1)

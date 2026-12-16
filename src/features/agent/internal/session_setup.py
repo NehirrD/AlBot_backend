@@ -1,5 +1,7 @@
 from uuid import UUID
+
 from sqlalchemy import select
+
 from core.database import SessionLocal
 from core.exceptions import NotFoundError
 from features.auth.models import User
@@ -15,20 +17,21 @@ async def ensure_session(sub: str, email: str | None, session_id: UUID | None = 
     - ``session_id`` is None: create the user row if needed and a new session.
     """
     async with SessionLocal() as db:
-
         if session_id is not None:
-            owned = (await db.execute(
-                select(ChatSession.id)
-                .join(User, User.id == ChatSession.user_id)
-                .where(ChatSession.id == session_id, User.external_auth_id == sub)
-            )).scalar_one_or_none()
+            owned = (
+                await db.execute(
+                    select(ChatSession.id)
+                    .join(User, User.id == ChatSession.user_id)
+                    .where(ChatSession.id == session_id, User.external_auth_id == sub)
+                )
+            ).scalar_one_or_none()
             if owned is None:
                 raise NotFoundError("Session not found")
             return owned
 
-        user = (await db.execute(
-            select(User).where(User.external_auth_id == sub)
-        )).scalar_one_or_none()
+        user = (
+            await db.execute(select(User).where(User.external_auth_id == sub))
+        ).scalar_one_or_none()
 
         if user is None:
             user = User(external_auth_id=sub, email=email or f"{sub}@unknown.local")
