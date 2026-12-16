@@ -27,11 +27,10 @@ if TYPE_CHECKING:
     from core.rabbitmq import RunPublisher
     from features.auth.dependencies import CurrentUser
 
-# How long a worker's claim on a run is valid. If the worker dies, another
-# worker may take the run over after this time.
-# TODO: renew the lease after every checkpoint (owned by the checkpoint work);
-# until then a run that takes longer than this could be claimed twice.
-LEASE_SECONDS = 15 * 60
+# How long a worker's claim on a run is valid. The worker renews it after every
+# finished step, so it only has to cover the longest single step. If the worker
+# dies, another worker may take the run over after this time.
+LEASE_SECONDS = 5 * 60
 
 # A run in one of these states will not write any more events.
 FINISHED_STATUSES = {RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED}
@@ -100,7 +99,9 @@ class AgentFacade:
                 raise NotFoundError(f"Run {run_id} not found")
             return None
         try:
-            _, final = await self._run_from_database(run_id)
+            _, final = await self._run_from_database(
+                run_id,
+                after_step=lambda: self.repository.renew_lease(run_id, worker_id, LEASE_SECONDS))
             return final
         except Exception:
             await self.repository.release_claim(run_id, worker_id)
@@ -110,15 +111,17 @@ class AgentFacade:
         """Marks a run failed unless it already finished. True = the run was changed."""
         return await self.repository.fail_run(run_id, reason)
 
-    async def _run_from_database(self, run_id: UUID) -> tuple[ContextDossier, Step]:
+    async def _run_from_database(self, run_id: UUID,
+                                 after_step=None) -> tuple[ContextDossier, Step | None]:
         """Rebuilds the run from the journal and continues it. Shared by the worker and HTTP resume.
-
-        Returns the dossier (for callers that report on it) and the final step.
+        ``after_step`` is called after every finished step (the worker uses it to renew its lease).
+        Returns the dossier (for callers that report on it) and the final step
+        (None when the lease was lost and another worker owns the run now).
         """
         dossier = await self.repository.load_dossier(run_id)
         if dossier is None:
             raise NotFoundError(f"Run {run_id} not found")
-        return dossier, await self.orchestrator.run(dossier)
+        return dossier, await self.orchestrator.run(dossier, after_step=after_step)
 
     async def run_demo(self, query: str, user_sub: str, user_email: str | None) -> dict:
         """Checks the message, creates a job and runs it to the end in this request."""
@@ -131,7 +134,7 @@ class AgentFacade:
         return {
             "run_id": run_id,
             "final_step": final,
-            "recommendations": (dossier.get(Step.RANK) or {}).get("recommendations", []),
+            "recommendations": dossier.state.recommendations,
             "events": dossier.events,
         }
 
@@ -192,7 +195,15 @@ class AgentFacade:
         job = await self._get_owned_run(run_id, user_sub)
         if job.status == RunStatus.COMPLETED:  # never run a finished job again
             raise ConflictError("Run already completed")
-        dossier, final = await self._run_from_database(run_id)
+        dossier = await self.repository.load_dossier(run_id)
+        if dossier is None:
+            raise NotFoundError("Run not found")
+        # The journal no longer ends with the old "failed", so a newly connected SSE stays open.
+        # The orchestrator's first save (status=running) writes this event through
+        # egress, the database and Redis, and clears the old last_error / finished_at.
+        dossier.add("run_resumed", "orchestrator", dossier.state.current_step,
+                    public_message="Arama yeniden başlatıldı.")
+        final = await self.orchestrator.run(dossier)
         return {"run_id": run_id, "resumed_from": dossier.events[0]["seq"], "final_step": final}
 
     async def get_run_result(self, run_id: UUID, user_sub: str) -> RunResultResponse:

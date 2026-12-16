@@ -3,14 +3,14 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
 from sqlalchemy import Update, and_, delete, func, or_, select, update
-from sqlalchemy.dialects.postgresql import insert  # upsert için Postgres'e özel insert
+from sqlalchemy.dialects.postgresql import insert
 from core.database import SessionLocal
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.models import ContextLog, RunStatus, Recommendation, AgentRun
 from features.auth.models import User
 from features.catalog.models import Product
 from features.chat.models import ChatSession
-
+from features.agent.internal.run_state import RunState
 
 class AgentRepository:
 
@@ -91,6 +91,25 @@ class AgentRepository:
             await db.commit()
             return claimed
 
+    @staticmethod
+    def renew_statement(run_id: UUID, worker_id: str, lease_seconds: int) -> Update:
+        return (
+            update(AgentRun)
+            .where(AgentRun.id == run_id, AgentRun.claimed_by == worker_id,
+                   AgentRun.status == RunStatus.RUNNING)
+            .values(lease_until=func.now() + timedelta(seconds=lease_seconds))
+            .returning(AgentRun.id)
+            .execution_options(synchronize_session=False)
+        )
+
+    async def renew_lease(self, run_id: UUID, worker_id: str, lease_seconds: int) -> bool:
+        """Extends the lease to lease_seconds from now. True = renewed (this worker owns it)."""
+        async with SessionLocal() as db:
+            result = await db.execute(self.renew_statement(run_id, worker_id, lease_seconds))
+            renewed = result.scalar_one_or_none() is not None
+            await db.commit()
+            return renewed
+
     async def release_claim(self, run_id: UUID, worker_id: str) -> None:
         """Ends this worker's lease now, so a redelivered message can claim the job again.
 
@@ -126,24 +145,10 @@ class AgentRepository:
             await db.commit()
             return changed
 
-    async def flush_events(self, dossier: ContextDossier) -> None:
-        new_events = dossier.events[dossier.saved:]
-        if not new_events:
-            return
-        async with SessionLocal() as db:
-            for e in new_events:
-                db.add(ContextLog(
-                    session_id=dossier.session_id, run_id=dossier.run_id,
-                    seq=e["seq"], kind=e["kind"], actor=e["actor"], step=e["step"],
-                    replan_round=e["replan_round"], summary=e["summary"],
-                    public_message=e["public_message"], data=e["data"],
-                ))
-            await db.commit()
-        dossier.saved = len(dossier.events)
-
-    async def update_run(self, run_id: UUID, *, current_step: str | None = None,
-                         status: RunStatus | None = None, last_error: str | None = None,
-                         finished: bool = False) -> None:
+    @staticmethod
+    def _run_values(*, current_step: str | None, status: RunStatus | None,
+                    last_error: str | None, finished: bool,
+                    snapshot: dict | None) -> dict:
         values: dict = {}
         if current_step is not None:
             values["current_step"] = current_step
@@ -153,11 +158,46 @@ class AgentRepository:
             values["last_error"] = last_error
         if finished:
             values["finished_at"] = func.now()
-        if not values:
-            return
+        if status == RunStatus.RUNNING:
+            # A running run has no error and no end time (clears an earlier failure on resume).
+            values["last_error"] = None
+            values["finished_at"] = None
+        if snapshot is not None:
+            values["context_snapshot"] = snapshot
+            # the agent_runs counters are updated from the snapshot at every checkpoint
+            values["replan_count"] = snapshot.get("replan_count", 0)
+            values["tool_call_count"] = snapshot.get("tool_call_count", 0)
+            values["cost_usd"] = Decimal(str(snapshot.get("cost_usd", 0)))
+        return values
+
+    async def save_checkpoint(self, dossier: ContextDossier, *,
+                              current_step: str | None = None,
+                              status: RunStatus | None = None,
+                              last_error: str | None = None,
+                              finished: bool = False) -> None:
+        """Writes the new journal events and the run row in ONE transaction and ONE commit.
+        If it crashes halfway, either both are written or neither.
+        dossier.saved only moves forward after the commit succeeded.
+        """
+        new_events = dossier.events[dossier.saved:]
+        values = self._run_values(
+            current_step=current_step, status=status, last_error=last_error,
+            finished=finished, snapshot=dossier.state.to_dict(),
+        )
         async with SessionLocal() as db:
-            await db.execute(update(AgentRun).where(AgentRun.id == run_id).values(**values))
-            await db.commit()
+            async with db.begin():
+                for e in new_events:
+                    db.add(ContextLog(
+                        session_id=dossier.session_id, run_id=dossier.run_id,
+                        seq=e["seq"], kind=e["kind"], actor=e["actor"], step=e["step"],
+                        replan_round=e["replan_round"], summary=e["summary"],
+                        public_message=e["public_message"], data=e["data"],
+                    ))
+                await db.execute(
+                    update(AgentRun).where(AgentRun.id == dossier.run_id).values(**values)
+                    .execution_options(synchronize_session=False)
+                )
+        dossier.saved = len(dossier.events)
 
     async def get_run(self, run_id: UUID) -> AgentRun | None:
         async with SessionLocal() as db:
@@ -256,7 +296,7 @@ class AgentRepository:
         query = next((r.summary for r in rows if r.kind == "user_message"), "")
         dossier = ContextDossier(
             run_id=job.id, session_id=job.session_id, user_query=query,
-            round=max((r.replan_round for r in rows), default=1),
+            state=RunState.from_dict(job.context_snapshot),
         )
         dossier.events = [
             {"seq": r.seq, "kind": r.kind, "actor": r.actor, "step": r.step,

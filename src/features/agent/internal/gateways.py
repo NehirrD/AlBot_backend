@@ -4,17 +4,17 @@ import json
 
 from adapters.llm.dtos.llm_request_dto import LLMRequestDto, Message
 from adapters.llm.llm_base import BaseLLMAdapter
-from features.agent.internal.prompts import PLAN_SYSTEM_PROMPT, RANK_SYSTEM_PROMPT
-
+from features.agent.internal.prompts import PLAN_SYSTEM_PROMPT, RANK_SYSTEM_PROMPT, REPLAN_SYSTEM_PROMPT
 
 class LLMGateway(Protocol):
     async def plan(self, query: str) -> dict: ...
+    async def replan(self, query: str, filters: dict, passed: int, total: int) -> dict: ...
     async def rank(self, query: str, filters: dict, products: list[dict]) -> dict: ...
 
 
 class DatasetGateway(Protocol):
     async def all(self) -> list[dict]: ...
-
+    async def get_many(self, ids: list[str]) -> list[dict]: ...
 
 class _NonObjectJSONError(ValueError):
     """Raised when valid JSON has a top-level value other than an object."""
@@ -33,6 +33,19 @@ class RealLLM:
         return await self._ask_json(
             PLAN_SYSTEM_PROMPT,
             query,
+            model=self.PLAN_MODEL,
+            temperature=0.2,
+        )
+
+    async def replan(self, query: str, filters: dict, passed: int, total: int) -> dict:
+        payload = {
+            "user_request": query,
+            "previous_filters": filters,
+            "result": {"passed": passed, "total": total},
+        }
+        return await self._ask_json(
+            REPLAN_SYSTEM_PROMPT,
+            json.dumps(payload, ensure_ascii=False),
             model=self.PLAN_MODEL,
             temperature=0.2,
         )
@@ -140,6 +153,9 @@ class FakeDataset:
     async def all(self) -> list[dict]:
         return list(self._ROWS)
 
+    async def get_many(self, ids: list[str]) -> list[dict]:
+        wanted = set(ids)
+        return [p for p in await self.all() if str(p["id"]) in wanted]
 
 @dataclass
 class StepContext:

@@ -78,7 +78,7 @@ RabbitMQ may deliver the same message twice (worker crash, network drop, requeue
 
    ```sql
    UPDATE agent_runs
-   SET status = 'running', lease_until = now() + interval '2 minutes', claimed_by = :worker_id
+   SET status = 'running', lease_until = now() + interval '5 minutes', claimed_by = :worker_id
    WHERE id = :run_id
      AND (status = 'queued' OR (status = 'running' AND lease_until < now()))
    RETURNING id;
@@ -249,7 +249,7 @@ The target tree above **exists in code** (except `steps/research.py`). What each
 | `internal/orchestrator.py`, `fsm.py`, `context_dossier.py`, `repository.py`, `session_setup.py` | Real. The engine. |
 | `internal/run_output.py`, `progress.py`, `progress_bus.py` | Real. Live progress: egress + publish, replay/live merge, Redis pub/sub (section 10). |
 | `internal/tool_box.py` | Real. Not in `ctx` yet (section 6). |
-| `internal/policy.py` | **Placeholder.** Only a docstring; budget and retry limits are not implemented. |
+| `internal/policy.py` | Real. `RunPolicy`: re-plan limit (2), tool-call limit (8), cost cap. The orchestrator applies it on VALIDATE -> PLAN. |
 | `internal/gateways.py`, `internal/prompts.py` | **Legacy.** `RealLLM`, `StepContext`, `FakeDataset` and the laptop prompts. To be replaced by `LLMClient`, prompts in steps, and category profiles. |
 | `src/adapters/searxng/searxng_adapter.py` | Real. `SearxngAdapter.search(query, limit)` returns `SearchHit` models and raises `SearxngError`. |
 | `src/adapters/crawl4ai/` | Empty package. |
@@ -429,10 +429,10 @@ For each step the orchestrator: writes `step_started`, runs the step, writes `st
 | Part | Status |
 |---|---|
 | PLAN, COLLECT, VALIDATE, RANK and the linear path | Implemented (COLLECT uses fake data) |
-| `VALIDATE -> PLAN` transition allowed in the table | Implemented, but no step returns it |
-| Re-plan limit (2 rounds) | Planned |
-| `RESEARCH` step, `Step.RESEARCH`, tool-call limit (8) | Planned (`Step.RESEARCH` is not in the enum; `steps/research.py` does not exist; `ToolBox` and `web_search` are ready for it) |
-| Budget cap and jump to RANK | Planned (`internal/policy.py` is a placeholder with only a docstring) |
+| `VALIDATE -> PLAN` re-planning | Implemented. `ValidateStep` asks for it when fewer than 2 products pass; `PlanStep` then calls `llm.replan` to loosen the requirements (the budget is never changed) |
+| Re-plan limit (2 rounds) | Implemented in the orchestrator (`RunPolicy`) |
+| `RESEARCH` step, `Step.RESEARCH`, tool-call limit (8) | Planned (the limit exists in `RunPolicy.tool_call_blocked`; `Step.RESEARCH` is not in the enum; `steps/research.py` does not exist) |
+| Budget cap and jump to RANK | Implemented for the re-plan loop; nothing adds to `cost_usd` yet (comes with the `LLMClient`) |
 
 ## 12. What the LLM sees
 

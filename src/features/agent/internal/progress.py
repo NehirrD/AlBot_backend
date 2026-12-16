@@ -62,14 +62,17 @@ async def replay_then_live(replay: Iterable[dict], live: AsyncIterator[dict | No
     read), but never in neither. Duplicates are dropped here by seq.
     Stops right after the first terminal event (result / failed).
     """
-    for event in replay:
+    replay = list(replay)
+    for i, event in enumerate(replay):
         if event["seq"] <= last_seq:
+            continue
+        # If more events follow, this terminal event is stale: the run was restarted.
+        if event["event"] in TERMINAL_EVENTS and i < len(replay) - 1:
             continue
         last_seq = event["seq"]
         yield event
         if event["event"] in TERMINAL_EVENTS:
             return
-
     if run_finished:
         return
 
