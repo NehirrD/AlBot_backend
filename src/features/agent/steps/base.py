@@ -32,8 +32,9 @@ Rules
 """
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.gateways import StepContext

@@ -14,8 +14,9 @@ from core.exceptions import NotFoundError
 from features.agent import registration
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
-from features.agent.internal.gateways import StepContext, FakeDataset
+from features.agent.internal.gateways import FakeDataset, StepContext
 from features.agent.internal.orchestrator import Orchestrator
+from features.agent.internal.progress import replay_then_live
 from features.agent.internal.run_output import RunOutput
 from features.agent.models import RunStatus
 from features.agent.pipelines.guards.banned_words import WORD_MASK
@@ -23,7 +24,6 @@ from features.agent.pipelines.guards.pii_masking import EMAIL_MASK
 from features.auth.dependencies import CurrentUser, get_current_user
 from tests.agent.fakes import FakeProgressBus, FakeRepository, JournalRepository, make_facade
 from tests.agent.test_orchestrator_smoke import FakeLLM
-from features.agent.internal.progress import replay_then_live
 
 
 class LeakyLLM(FakeLLM):

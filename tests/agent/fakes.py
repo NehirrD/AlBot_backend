@@ -1,6 +1,7 @@
 """In-memory fakes for the agent tests: no database, no RabbitMQ, no Redis, no LLM."""
 
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from features.agent.facade import AgentFacade
@@ -10,7 +11,6 @@ from features.agent.models import RunStatus
 from features.agent.pipelines.egress import EgressPipeline
 from features.agent.pipelines.guards.max_length import MaxLengthGuard
 from features.agent.pipelines.ingress import IngressPipeline
-from datetime import datetime, timezone
 
 
 class FakeRun:
@@ -22,7 +22,7 @@ class FakeRun:
         # RunResponse fields, so HTTP tests can serialize a fake job
         self.current_step = "plan"
         self.replan_count = 0
-        self.started_at = datetime.now(timezone.utc)
+        self.started_at = datetime.now(UTC)
         self.finished_at = None
 
 

@@ -2,6 +2,7 @@
 
 import jwt  # jwt imzasını doğrulamak için
 from jwt import PyJWKClient  # public keyleri önbelleğe alır
+
 from core.config import settings
 from core.exceptions import UnauthorizedError
 

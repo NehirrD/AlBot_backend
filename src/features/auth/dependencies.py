@@ -2,10 +2,13 @@
 # role enum
 
 from dataclasses import dataclass
+
 from fastapi import Depends
 from fastapi.security import OAuth2AuthorizationCodeBearer
+
 from core.config import settings
 from core.exceptions import ForbiddenError
+
 from .zitadel import roles_from, verify_token
 
 oauth2_scheme = OAuth2AuthorizationCodeBearer(

@@ -6,7 +6,7 @@ import pytest
 
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
-from features.agent.internal.gateways import StepContext, FakeDataset
+from features.agent.internal.gateways import FakeDataset, StepContext
 from features.agent.internal.llm_client import LLMCallFailed, LLMCallMetrics, LLMResult
 from features.agent.internal.orchestrator import Orchestrator
 from features.agent.internal.prompts import (
@@ -14,11 +14,11 @@ from features.agent.internal.prompts import (
     RANK_SYSTEM_PROMPT,
     REPLAN_SYSTEM_PROMPT,
 )
+from features.agent.internal.run_state import RunState
 from features.agent.steps.collect import CollectStep
 from features.agent.steps.plan import PlanStep
 from features.agent.steps.rank import RankStep
 from features.agent.steps.validate import ValidateStep
-from features.agent.internal.run_state import RunState
 
 
 class FakeLLM:

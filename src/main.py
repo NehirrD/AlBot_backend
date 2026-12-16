@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+
 from core.config import settings
 from core.exceptions import (
     ConflictError,
@@ -13,8 +14,8 @@ from core.exceptions import (
 )
 from core.rabbitmq import declare_topology, get_broker
 from core.redis import get_redis
-from features.auth.dependencies import CurrentUser, get_current_user, require_role
 from features.agent.router import router as agent_router
+from features.auth.dependencies import CurrentUser, get_current_user, require_role
 
 
 @asynccontextmanager

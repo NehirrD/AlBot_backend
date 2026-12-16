@@ -1,5 +1,7 @@
 from uuid import UUID
+
 from sqlalchemy import select
+
 from core.database import SessionLocal
 from core.exceptions import NotFoundError
 from features.auth.models import User

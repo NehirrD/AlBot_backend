@@ -1,17 +1,19 @@
 # The only place that talks to the database.
 # The orchestrator and router write no SQL; they call this class.
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
+
 from sqlalchemy import Update, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
+
 from core.database import SessionLocal
 from features.agent.internal.context_dossier import ContextDossier
-from features.agent.models import ContextLog, RunStatus, Recommendation, AgentRun
+from features.agent.internal.run_state import RunState
+from features.agent.models import AgentRun, ContextLog, Recommendation, RunStatus
 from features.auth.models import User
 from features.catalog.models import Product
 from features.chat.models import ChatSession
-from features.agent.internal.run_state import RunState
 
 
 class AgentRepository:
@@ -328,7 +330,7 @@ class AgentRepository:
             url=p.get("url") or f"demo://{p['id']}",
             specs={k: v for k, v in p.items() if k not in ("id", "title", "price", "url")},
             raw_data=p,
-            scraped_at=datetime.now(timezone.utc),
+            scraped_at=datetime.now(UTC),
         )
         stmt = insert(Product).values(**values)
         stmt = stmt.on_conflict_do_update(

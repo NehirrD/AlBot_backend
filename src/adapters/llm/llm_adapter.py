@@ -1,15 +1,14 @@
 import math
 
 from openai import (
-    AsyncOpenAI,
     APIConnectionError,
     APIStatusError,
     APITimeoutError,
+    AsyncOpenAI,
     AuthenticationError,
     RateLimitError,
 )
 
-from core.config import llm_settings
 from adapters.llm.dtos.llm_request_dto import LLMRequestDto
 from adapters.llm.dtos.llm_response_dto import LLMResponseDto
 from adapters.llm.errors import (
@@ -23,6 +22,7 @@ from adapters.llm.errors import (
     LLMTimeoutError,
 )
 from adapters.llm.llm_base import BaseLLMAdapter
+from core.config import llm_settings
 
 LITELLM_COST_HEADER = "x-litellm-response-cost"
 
