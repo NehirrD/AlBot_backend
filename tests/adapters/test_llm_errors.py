@@ -25,7 +25,7 @@ def test_timeout_error():
 
         try:
             with patch.object(
-                adapter.client.chat.completions,
+                adapter.client.chat.completions.with_raw_response,
                 "create",
                 new_callable=AsyncMock,
             ) as mock_create:
@@ -45,7 +45,7 @@ def test_connection_error():
 
         try:
             with patch.object(
-                adapter.client.chat.completions,
+                adapter.client.chat.completions.with_raw_response,
                 "create",
                 new_callable=AsyncMock,
             ) as mock_create:

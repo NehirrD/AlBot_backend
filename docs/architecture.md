@@ -119,11 +119,10 @@ Rules (planned):
 
 **Today (implemented):**
 
-- `ContextDossier` keeps an in-memory list of events. Steps read earlier results with `dossier.get(Step.X)`, which searches the event list.
-- `AgentRepository.flush_events()` and `update_run()` write in **two separate transactions**.
-- Resume (`POST /agent/runs/{id}/resume`) **replays the whole log** (`load_dossier()` + `resume_step()`).
-- `context_snapshot` exists as a column but is **always `{}`**.
-- No `llm_call` rows are written yet.
+- `ContextDossier` holds the in-memory journal events and the `RunState` snapshot (`internal/run_state.py`). Steps read and write `dossier.state`.
+- `AgentRepository.save_checkpoint()` writes the new journal rows and the `agent_runs` row (snapshot, `current_step`, counters) in **one transaction**.
+- Resume loads `RunState` from `context_snapshot` (`load_dossier()`) and continues at `state.current_step`.
+- **`llm_call` rows:** a step returns its LLM call metrics in `StepResult.llm_calls`. The orchestrator turns each one into a `kind="llm_call"` journal row (actor `llm_cheap` / `llm_strong` from the alias, `data` = the metrics) and adds its cost to `state.cost_usd` (a missing cost counts as 0). The rows are saved by the step's checkpoint, in the same transaction as `step_finished` and the snapshot; `save_checkpoint` copies model, tokens, latency and cost into the `context_log` telemetry columns. A failed step's calls are journaled too (from `LLMCallFailed.calls`), before its `error` row. They have no `public_message`, so they are never published to Redis.
 
 ## 5. Agent boundary: single entry, single exit
 
@@ -176,23 +175,28 @@ flowchart LR
 | Layer | Job | Knows about | Location |
 |---|---|---|---|
 | **Step** | One stage of the run. Owns its prompt. Reads and writes `RunState`. | `ctx`, category profile | `features/agent/steps/` |
-| **LLMClient** | Generic LLM access: `ask_json(...)`, `ask_text(...)`, model alias, retry, `llm_call` journal row. No prompts. | LLM adapter | `features/agent/internal/` (planned) |
+| **LLMClient** | Generic LLM access: `ask_json(...)`, `ask_text(...)`, model alias, JSON schema validation with one retry, per-call metrics. No prompts, no database access (the orchestrator writes the `llm_call` rows). | LLM adapter | `features/agent/internal/llm_client.py` |
 | **Tool** | A capability the LLM chooses and calls. Has a `name`, an LLM-facing `description` and an `args` schema. Composes adapters. | Adapters | `features/agent/tools/` |
 | **Adapter** | Technical client for one external service. No prompts, no business logic. Swapping a provider changes one adapter. | HTTP / SDK | `src/adapters/` |
 
 Tools: `web_search` first. Later `search_reviews`, `youtube_transcript`.
 
-### What is being removed
+### LLMClient (replaces the old gateway)
 
-The old step-specific **gateway** puts prompts inside the LLM layer: `LLMGateway.plan()` and `LLMGateway.rank()` (class `RealLLM` in `features/agent/internal/gateways.py`, prompts in `internal/prompts.py`). Every new step would need a new gateway method. It is replaced by:
+The old step-specific **gateway** (`LLMGateway.plan()` / `replan()` / `rank()`, class `RealLLM`) put prompt operations inside the LLM layer, so every new step needed a new gateway method. It was removed. Steps now own their LLM calls:
 
-- a generic `LLMClient` with `ask_json` / `ask_text`,
-- prompts that live in the step files,
-- category-specific prompt parts that live in category profiles.
+- `ask_json(model, system, user, schema, temperature=0.2)` sends the request with `response_format={"type": "json_object"}`, validates the answer against the pydantic `schema` and, if validation fails, retries once with the validation error in the prompt. It returns `LLMResult(value, calls)`, where `calls` is a list of `LLMCallMetrics` (one per request, retries included).
+- `ask_text(model, system, user, temperature=0.7)` returns plain text the same way.
+- `LLMCallMetrics` holds `alias` (what we asked for), `model` (the model that actually answered, from the response; `None` if the request failed), prompt / completion / reasoning tokens, `duration_ms` and `cost_usd`. The cost comes from LiteLLM Proxy's `x-litellm-response-cost` response header (the adapter reads it); `None` when the proxy does not send it.
+- Errors: an adapter error is raised as `LLMCallFailed` (the original error is its `__cause__`); a response that fails validation twice raises `LLMValidationError`, a subclass. Both carry `calls`, so the metrics of failed calls are still journaled.
+- PLAN (`PLAN_SYSTEM_PROMPT`, schema `SearchFilters`, temperature 0.2), its re-plan path (`REPLAN_SYSTEM_PROMPT`, same schema and temperature) and RANK (`RANK_SYSTEM_PROMPT`, schema `RankResponse`, temperature 0.3) call `ask_json` and return the metrics in `StepResult.llm_calls` (section 4).
+- `instructor` is no longer a dependency: pydantic validation plus one retry inside `LLMClient` covers what it was used for.
+
+Still planned: prompts move from `internal/prompts.py` into the step files, and category-specific prompt parts into category profiles.
 
 ### ctx
 
-`ctx` is the object every step receives. It is an instance of `StepContext` (defined in `internal/gateways.py`) and carries everything a step needs to do its work, the way `HttpContext` carries everything the code needs to handle one request. Today it has two fields: `llm` (the gateway) and `dataset` (`FakeDataset`, six hard-coded laptops). The name `StepContext` was chosen because the object holds services, not tools: tools are what the LLM calls.
+`ctx` is the object every step receives. It is an instance of `StepContext` (defined in `internal/gateways.py`) and carries everything a step needs to do its work, the way `HttpContext` carries everything the code needs to handle one request. Today it has two fields: `llm` (`LLMClient`) and `dataset` (`FakeDataset`, six hard-coded laptops). The name `StepContext` was chosen because the object holds services, not tools: tools are what the LLM calls.
 
 The tool side exists separately: `internal/tool_box.py` has `ToolBox`, which looks up a tool by name, validates the LLM's arguments against the tool's `Args` model, and runs it with a timeout (default 20 s). It raises `UnknownToolError`, `InvalidToolArgsError` or `ToolTimeoutError`. `build_tool_box()` in `registration.py` creates it, but it is **not in `ctx` yet** and no step calls a tool. Tools reach adapters only through `ToolContext` (today one field: `searxng`).
 
@@ -207,7 +211,7 @@ The tool side exists separately: `internal/tool_box.py` has `ToolBox`, which loo
 - `albot-strong` uses Groq GPT-OSS 120B, with Cerebras GPT-OSS 120B and DeepSeek Flash as fallbacks.
 - LiteLLM reads provider API keys from environment variables. The router uses `num_retries: 0`, `allowed_fails: 0` and a 60-second cooldown.
 
-**Current state:** the active config has `albot-cheap` and `albot-strong`; `albot-default` and NVIDIA are no longer used by the current configuration. The Python gateway selects the alias for each task, with `LITELLM_MODEL` as the adapter's default. `adapters/llm/llm_adapter.py` is an OpenAI-compatible client to the proxy.
+**Current state:** the active config has `albot-cheap` and `albot-strong`; `albot-default` and NVIDIA are no longer used by the current configuration. Each step picks the alias it passes to `LLMClient` (PLAN `albot-cheap`, RANK `albot-strong`); `LITELLM_MODEL` remains the adapter's default. `adapters/llm/llm_adapter.py` is an OpenAI-compatible client to the proxy.
 
 **Historical note:** earlier versions used one alias, `albot-default`, pointing to an NVIDIA NIM model. This describes the previous setup, not the current configuration.
 
@@ -228,7 +232,7 @@ src/features/agent/
 ├── tools/       base.py web_search.py
 ├── categories/  base.py laptop.py (furniture.py, clothing.py later)
 ├── pipelines/   base.py ingress.py egress.py guards/{max_length.py, pii_masking.py, banned_words.py}
-└── internal/    orchestrator.py fsm.py context_dossier.py repository.py tool_box.py policy.py run_output.py progress.py progress_bus.py (gateways.py, prompts.py: legacy, to be removed)
+└── internal/    orchestrator.py fsm.py context_dossier.py repository.py tool_box.py policy.py run_output.py progress.py progress_bus.py llm_client.py (gateways.py, prompts.py: legacy, to be removed)
 src/adapters/    llm/ (LiteLLM client)  searxng/  crawl4ai/
 src/workers/     agent_worker.py (planned)
 ```
@@ -250,7 +254,8 @@ The target tree above **exists in code** (except `steps/research.py`). What each
 | `internal/run_output.py`, `progress.py`, `progress_bus.py` | Real. Live progress: egress + publish, replay/live merge, Redis pub/sub (section 10). |
 | `internal/tool_box.py` | Real. Not in `ctx` yet (section 6). |
 | `internal/policy.py` | Real. `RunPolicy`: re-plan limit (2), tool-call limit (8), cost cap. The orchestrator applies it on VALIDATE -> PLAN. |
-| `internal/gateways.py`, `internal/prompts.py` | **Legacy.** `RealLLM`, `StepContext`, `FakeDataset` and the laptop prompts. To be replaced by `LLMClient`, prompts in steps, and category profiles. |
+| `internal/llm_client.py` | Real. `LLMClient`: generic `ask_json` / `ask_text`, JSON schema validation with one retry, per-call metrics (section 6). |
+| `internal/gateways.py`, `internal/prompts.py` | **Legacy.** `StepContext`, `DatasetGateway`, `FakeDataset` and the laptop prompts. Prompts move into steps and category profiles later. |
 | `src/adapters/searxng/searxng_adapter.py` | Real. `SearxngAdapter.search(query, limit)` returns `SearchHit` models and raises `SearxngError`. |
 | `src/adapters/crawl4ai/` | Empty package. |
 | `src/workers/agent_worker.py` | Real. FastStream consumer for `agent_runs` and the dead-letter queue. |
@@ -429,10 +434,10 @@ For each step the orchestrator: writes `step_started`, runs the step, writes `st
 | Part | Status |
 |---|---|
 | PLAN, COLLECT, VALIDATE, RANK and the linear path | Implemented (COLLECT uses fake data) |
-| `VALIDATE -> PLAN` re-planning | Implemented. `ValidateStep` asks for it when fewer than 2 products pass; `PlanStep` then calls `llm.replan` to loosen the requirements (the budget is never changed) |
+| `VALIDATE -> PLAN` re-planning | Implemented. `ValidateStep` asks for it when fewer than 2 products pass; `PlanStep` then calls `ctx.llm.ask_json` with `REPLAN_SYSTEM_PROMPT` to loosen the requirements (the budget is never changed) |
 | Re-plan limit (2 rounds) | Implemented in the orchestrator (`RunPolicy`) |
 | `RESEARCH` step, `Step.RESEARCH`, tool-call limit (8) | Planned (the limit exists in `RunPolicy.tool_call_blocked`; `Step.RESEARCH` is not in the enum; `steps/research.py` does not exist) |
-| Budget cap and jump to RANK | Implemented for the re-plan loop; nothing adds to `cost_usd` yet (comes with the `LLMClient`) |
+| Budget cap and jump to RANK | Implemented for the re-plan loop. The orchestrator adds each LLM call's cost to `state.cost_usd` (a missing cost counts as 0) |
 
 ## 12. What the LLM sees
 
@@ -510,7 +515,7 @@ The tool layer has its own errors (`ToolError` and subclasses in `internal/tool_
 ## 17. Implementation order (suggested)
 
 1. Rename `SearchJob` → `AgentRun`. **Done.**
-2. Generic `LLMClient` (`ask_json`/`ask_text`), prompts into steps, remove `gateways.py`/`prompts.py`. LiteLLM aliases `albot-cheap`/`albot-strong`.
+2. Generic `LLMClient` (`ask_json`/`ask_text`), prompts into steps, remove `gateways.py`/`prompts.py`. LiteLLM aliases `albot-cheap`/`albot-strong`. **`LLMClient` done; prompts still in `prompts.py`.**
 3. `RunState` snapshot, one-transaction checkpoint, resume from snapshot.
 4. Module layout (`internal/`, `registration.py`, `facade.py`). **Done.**
 5. `agent_worker` with FastStream, quorum queue, DLX, claim/lease. Replace `crawl_worker`/`llm_worker` in compose. Upgrade RabbitMQ to 4.3+.

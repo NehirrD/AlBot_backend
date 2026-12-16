@@ -1,4 +1,5 @@
-# DB ile konuşan tek yer. Orchestrator ve router SQL yazmaz, bu sınıfı çağırır.
+# The only place that talks to the database.
+# The orchestrator and router write no SQL; they call this class.
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
@@ -170,6 +171,22 @@ class AgentRepository:
             values["cost_usd"] = Decimal(str(snapshot.get("cost_usd", 0)))
         return values
 
+    @staticmethod
+    def _llm_call_columns(event: dict) -> dict:
+        """Telemetry columns of a ``kind="llm_call"`` journal row (empty for other kinds)."""
+        if event["kind"] != "llm_call":
+            return {}
+        metrics = event.get("data") or {}
+        cost = metrics.get("cost_usd")
+        model = metrics.get("model")
+        return {
+            "model": model[:64] if model else None,  # column is String(64)
+            "prompt_tokens": metrics.get("prompt_tokens"),
+            "completion_tokens": metrics.get("completion_tokens"),
+            "latency_ms": metrics.get("duration_ms"),
+            "cost_usd": Decimal(str(cost)) if cost is not None else None,
+        }
+
     async def save_checkpoint(self, dossier: ContextDossier, *,
                               current_step: str | None = None,
                               status: RunStatus | None = None,
@@ -192,6 +209,7 @@ class AgentRepository:
                         seq=e["seq"], kind=e["kind"], actor=e["actor"], step=e["step"],
                         replan_round=e["replan_round"], summary=e["summary"],
                         public_message=e["public_message"], data=e["data"],
+                        **self._llm_call_columns(e),
                     ))
                 await db.execute(
                     update(AgentRun).where(AgentRun.id == dossier.run_id).values(**values)

@@ -1,3 +1,5 @@
+import math
+
 from openai import (
     AsyncOpenAI,
     APIConnectionError,
@@ -21,6 +23,8 @@ from adapters.llm.errors import (
     LLMTimeoutError,
 )
 from adapters.llm.llm_base import BaseLLMAdapter
+
+LITELLM_COST_HEADER = "x-litellm-response-cost"
 
 
 class LLMAdapter(BaseLLMAdapter):
@@ -67,7 +71,12 @@ class LLMAdapter(BaseLLMAdapter):
                 }
             )
 
-            response = await self.client.chat.completions.create(**params)
+            # The raw response gives access to the headers: LiteLLM Proxy reports
+            # the cost of the call in x-litellm-response-cost.
+            raw_response = await self.client.chat.completions.with_raw_response.create(
+                **params
+            )
+            response = raw_response.parse()
 
             if not response.choices:
                 raise LLMResponseError("LLM returned no completion choices.")
@@ -109,6 +118,7 @@ class LLMAdapter(BaseLLMAdapter):
                     else None
                 ),
                 total_tokens=usage.total_tokens if usage else None,
+                cost_usd=self._response_cost(raw_response.headers),
             )
 
         except LLMResponseError:
@@ -137,6 +147,18 @@ class LLMAdapter(BaseLLMAdapter):
             ) from error
         except Exception as error:
             raise LLMAdapterError(f"Unexpected LLM error: {error}") from error
+
+    @staticmethod
+    def _response_cost(headers) -> float | None:
+        """Cost in USD from LiteLLM Proxy's response header; None if missing or invalid."""
+        value = headers.get(LITELLM_COST_HEADER)
+        if value is None:
+            return None
+        try:
+            cost = float(value)
+        except ValueError:
+            return None
+        return cost if math.isfinite(cost) and cost >= 0 else None
 
     async def close(self) -> None:
         """Closes the asynchronous HTTP client."""

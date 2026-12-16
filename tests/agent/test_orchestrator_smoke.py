@@ -1,10 +1,19 @@
 import asyncio
+import json
 from uuid import uuid4
+
+import pytest
 
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.gateways import StepContext, FakeDataset
+from features.agent.internal.llm_client import LLMCallFailed, LLMCallMetrics, LLMResult
 from features.agent.internal.orchestrator import Orchestrator
+from features.agent.internal.prompts import (
+    PLAN_SYSTEM_PROMPT,
+    RANK_SYSTEM_PROMPT,
+    REPLAN_SYSTEM_PROMPT,
+)
 from features.agent.steps.collect import CollectStep
 from features.agent.steps.plan import PlanStep
 from features.agent.steps.rank import RankStep
@@ -13,7 +22,14 @@ from features.agent.internal.run_state import RunState
 
 
 class FakeLLM:
-    """LLM gateway stub returning fixed plan/rank payloads (no network)."""
+    """LLMClient stub (no network). ``ask_json`` answers PLAN, REPLAN and RANK requests
+    by calling the ``plan`` / ``replan`` / ``rank`` hooks, which subclasses override.
+    Every request is recorded in ``requests`` and reported as one LLM call.
+    """
+
+    def __init__(self, cost_usd: float | None = None):
+        self.cost_usd = cost_usd
+        self.requests: list[dict] = []
 
     async def plan(self, query: str) -> dict:
         return {
@@ -33,6 +49,26 @@ class FakeLLM:
 
     async def replan(self, query: str, filters: dict, passed: int, total: int) -> dict:
         return await FakeLLM.plan(self, query)
+
+    async def ask_json(self, model, system, user, schema, temperature=None):
+        self.requests.append({"model": model, "system": system, "user": user,
+                              "schema": schema, "temperature": temperature})
+        if system == REPLAN_SYSTEM_PROMPT:
+            payload = json.loads(user)
+            raw = await self.replan(payload["user_request"], payload["previous_filters"],
+                                    payload["result"]["passed"], payload["result"]["total"])
+        elif system == PLAN_SYSTEM_PROMPT:
+            raw = await self.plan(user)
+        elif system == RANK_SYSTEM_PROMPT:
+            payload = json.loads(user)
+            raw = await self.rank(payload["user_request"],
+                                  {"requirements": payload["requirements"]},
+                                  payload["candidates"])
+        else:
+            raise AssertionError(f"unexpected system prompt: {system[:40]}")
+        call = LLMCallMetrics(alias=model, model=f"provider/{model}", prompt_tokens=12,
+                              completion_tokens=6, duration_ms=34, cost_usd=self.cost_usd)
+        return LLMResult(value=schema.model_validate(raw), calls=[call])
 
 
 async def _no_progress(message: str) -> None:
@@ -81,6 +117,15 @@ def test_resume_continues_from_snapshot_step():
 class FailingLLM(FakeLLM):
     async def plan(self, query: str) -> dict:
         raise RuntimeError("llm down")
+
+
+class FailingCallLLM(FakeLLM):
+    """The request reaches the LLM layer but fails there (e.g. a timeout)."""
+
+    async def ask_json(self, model, system, user, schema, temperature=None):
+        calls = [LLMCallMetrics(alias=model, model=None, prompt_tokens=None,
+                                completion_tokens=None, duration_ms=50)]
+        raise LLMCallFailed("LLM request failed (albot-cheap): timeout", calls) from TimeoutError()
 
 
 class FakeRepository:
@@ -187,6 +232,7 @@ class StrictThenLooseLLM(FakeLLM):
     """The first plan is too strict (no product passes), the re-plan is looser."""
 
     def __init__(self):
+        super().__init__()
         self.replan_calls: list[tuple[dict, int, int]] = []
 
     async def plan(self, query: str) -> dict:
@@ -276,4 +322,79 @@ def test_lost_lease_stops_the_run_without_failing_it():
     assert all(c["status"] is None or c["status"].value == "running" for c in repo.checkpoints)
     assert "run_failed" not in [e["kind"] for e in dossier.events]
     # nothing is left unsaved: the last checkpoint was the one before the lease check
-    assert repo.checkpoints[-1]["events"] == ["step_finished"]
+    assert repo.checkpoints[-1]["events"] == ["llm_call", "step_finished"]
+
+
+def test_each_llm_call_is_journaled_in_the_step_checkpoint():
+    repo = FakeRepository()
+    dossier = _dossier()
+
+    asyncio.run(_orchestrator_with(repo, FakeLLM()).run(dossier))
+
+    calls = [e for e in dossier.events if e["kind"] == "llm_call"]
+    assert [(e["actor"], e["step"]) for e in calls] == [
+        ("llm_cheap", "plan"), ("llm_strong", "rank"),
+    ]
+    assert calls[0]["data"]["prompt_tokens"] == 12
+    assert calls[0]["public_message"] is None  # internal row: never published
+    # each llm_call row is saved in the same checkpoint as its step_finished row
+    finished = [c["events"] for c in repo.checkpoints if "step_finished" in c["events"]]
+    assert finished[0] == ["llm_call", "step_finished"]  # plan
+    assert finished[-1] == ["llm_call", "step_finished"]  # rank
+
+
+def test_llm_cost_is_added_to_the_run_state():
+    dossier = _dossier()
+
+    asyncio.run(_orchestrator_with(FakeRepository(), FakeLLM(cost_usd=0.01)).run(dossier))
+
+    assert dossier.state.cost_usd == pytest.approx(0.02)  # plan + rank
+
+
+def test_missing_llm_cost_counts_as_zero():
+    dossier = _dossier()
+
+    asyncio.run(_orchestrator().run(dossier))
+
+    assert dossier.state.cost_usd == 0.0
+
+
+def test_llm_cost_feeds_the_cost_cap():
+    # every LLM call costs more than the cap, so the first VALIDATE -> PLAN is blocked
+    dossier = _dossier()
+    orchestrator = Orchestrator(
+        [PlanStep(), CollectStep(), LoopingValidateStep(), RankStep()],
+        StepContext(llm=FakeLLM(cost_usd=0.6), dataset=FakeDataset()), repository=None,
+    )
+
+    final = asyncio.run(orchestrator.run(dossier))
+
+    plans = [e for e in dossier.events if e["kind"] == "step_started" and e["step"] == "plan"]
+    limits = [e["summary"] for e in dossier.events if e["kind"] == "limit_reached"]
+    assert final == Step.DONE
+    assert len(plans) == 1
+    assert limits and limits[0].startswith("cost cap reached")
+
+
+def test_failed_llm_call_is_journaled_before_the_error():
+    repo = FakeRepository()
+    dossier = _dossier()
+
+    final = asyncio.run(_orchestrator_with(repo, FailingCallLLM()).run(dossier))
+
+    assert final == Step.FAILED
+    assert repo.checkpoints[-1]["events"] == ["llm_call", "error", "run_failed"]
+    call = next(e for e in dossier.events if e["kind"] == "llm_call")
+    assert call["actor"] == "llm_cheap"
+    assert call["summary"] == "LLM request failed"
+    assert call["data"]["model"] is None and call["data"]["duration_ms"] == 50
+
+
+def test_llm_call_row_records_the_model_that_answered():
+    dossier = _dossier()
+
+    asyncio.run(_orchestrator().run(dossier))
+
+    call = next(e for e in dossier.events if e["kind"] == "llm_call")
+    assert call["data"]["alias"] == "albot-cheap"
+    assert call["data"]["model"] == "provider/albot-cheap"

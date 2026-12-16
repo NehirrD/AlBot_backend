@@ -19,7 +19,8 @@ from core.redis import get_redis
 from features.agent.categories.base import CategoryProfile
 from features.agent.categories.laptop import LaptopProfile
 from features.agent.facade import AgentFacade
-from features.agent.internal.gateways import StepContext, FakeDataset, RealLLM
+from features.agent.internal.gateways import FakeDataset, StepContext
+from features.agent.internal.llm_client import LLMClient
 from features.agent.internal.orchestrator import Orchestrator
 from features.agent.internal.progress_bus import RedisProgressBus
 from features.agent.internal.repository import AgentRepository
@@ -89,7 +90,7 @@ def build_progress_bus() -> RedisProgressBus:
 
 
 def build_orchestrator(repository: AgentRepository, output: RunOutput | None = None) -> Orchestrator:
-    ctx = StepContext(llm=RealLLM(create_llm_adapter()), dataset=FakeDataset())
+    ctx = StepContext(llm=LLMClient(create_llm_adapter()), dataset=FakeDataset())
     return Orchestrator(build_steps(), ctx, repository, output)
 
 

@@ -1,9 +1,11 @@
 import logging
+from dataclasses import asdict
 
 from features.agent.steps.base import BaseStep
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import DEFAULT_NEXT, Step, check
 from features.agent.internal.gateways import StepContext
+from features.agent.internal.llm_client import LLMCallFailed, LLMCallMetrics
 from features.agent.internal.progress import DEFAULT_FAILED_REASON, RUN_COMPLETED, RUN_FAILED
 from features.agent.internal.run_output import RunOutput
 from features.agent.models import RunStatus
@@ -47,6 +49,24 @@ class Orchestrator:
             await self._save(dossier, step=current)
 
         return progress
+
+    @staticmethod
+    def _record_llm_calls(dossier: ContextDossier, step: Step,
+                          calls: list[LLMCallMetrics]) -> None:
+        """Writes one llm_call journal row per LLM request and adds its cost to the snapshot.
+
+        The rows are saved by the next checkpoint, in the same transaction as the
+        step's other rows and the snapshot. A missing cost counts as 0.
+        """
+        for call in calls:
+            dossier.state.cost_usd += call.cost_usd or 0.0
+            dossier.add(
+                "llm_call",
+                f"llm_{call.alias.removeprefix('albot-')}",
+                step,
+                summary="LLM request completed" if call.model else "LLM request failed",
+                data=asdict(call),
+            )
 
     def _apply_policy(self, dossier: ContextDossier, current: Step, nxt: Step) -> Step:
         """Applies the limits when the run loops back (VALIDATE -> PLAN).
@@ -108,6 +128,7 @@ class Orchestrator:
             try:
                 result = await step.run(context_dossier, self.ctx,
                                         self._make_progress(context_dossier, current))
+                self._record_llm_calls(context_dossier, current, result.llm_calls)
                 context_dossier.add("step_finished", "orchestrator", current,
                                     result.summary, result.public_message, result.data)
                 nxt = result.next or DEFAULT_NEXT[current]
@@ -117,6 +138,8 @@ class Orchestrator:
                 # step_finished + snapshot + current_step=nxt in one commit
                 await self._save(context_dossier, step=nxt)
             except Exception as e:
+                if isinstance(e, LLMCallFailed):
+                    self._record_llm_calls(context_dossier, current, e.calls)
                 context_dossier.add("error", "orchestrator", current, summary=str(e))
                 return await self._finish(context_dossier, Step.FAILED, error=str(e))
             # The step is finished and saved -> renew the lease.

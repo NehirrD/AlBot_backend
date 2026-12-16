@@ -36,6 +36,7 @@ from collections.abc import Awaitable, Callable
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.gateways import StepContext
+from features.agent.internal.llm_client import LLMCallMetrics
 
 ProgressEmitter = Callable[[str], Awaitable[None]]
 
@@ -47,6 +48,8 @@ class StepResult:
     summary: str = ""  # short internal note for logs and admins
     public_message: str | None = None  # progress text shown to the user (None = nothing)
     next: Step | None = None  # None = follow DEFAULT_NEXT in internal/fsm.py
+    # one entry per LLM request; the orchestrator writes each as an llm_call journal row
+    llm_calls: list[LLMCallMetrics] = field(default_factory=list)
 
 
 class BaseStep(ABC):
