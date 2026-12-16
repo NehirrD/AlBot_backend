@@ -121,6 +121,12 @@ In VS Code, install the recommended Ruff extension (`.vscode/extensions.json`). 
 
 Format on save is on in `.vscode/settings.json`, so files are formatted and their imports sorted when you save them. Run `poetry run poe lint` before you push.
 
+The one-time Ruff reformat commits are listed in `.git-blame-ignore-revs`. To make `git blame` skip them, run once in your clone:
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
 ## Project layout (short)
 
 ```
