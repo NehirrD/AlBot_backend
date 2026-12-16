@@ -42,32 +42,53 @@ class FakeLLM:
         }
 
     async def rank(self, query: str, filters: dict, products: list[dict]) -> dict:
-        return {"recommendations": [
-            {"id": "2", "score": 90, "reason": "RTX 4050 within budget."},
-            {"id": "1", "score": 80, "reason": "Cheaper RTX 3050."},
-        ]}
+        return {
+            "recommendations": [
+                {"id": "2", "score": 90, "reason": "RTX 4050 within budget."},
+                {"id": "1", "score": 80, "reason": "Cheaper RTX 3050."},
+            ]
+        }
 
     async def replan(self, query: str, filters: dict, passed: int, total: int) -> dict:
         return await FakeLLM.plan(self, query)
 
     async def ask_json(self, model, system, user, schema, temperature=None):
-        self.requests.append({"model": model, "system": system, "user": user,
-                              "schema": schema, "temperature": temperature})
+        self.requests.append(
+            {
+                "model": model,
+                "system": system,
+                "user": user,
+                "schema": schema,
+                "temperature": temperature,
+            }
+        )
         if system == REPLAN_SYSTEM_PROMPT:
             payload = json.loads(user)
-            raw = await self.replan(payload["user_request"], payload["previous_filters"],
-                                    payload["result"]["passed"], payload["result"]["total"])
+            raw = await self.replan(
+                payload["user_request"],
+                payload["previous_filters"],
+                payload["result"]["passed"],
+                payload["result"]["total"],
+            )
         elif system == PLAN_SYSTEM_PROMPT:
             raw = await self.plan(user)
         elif system == RANK_SYSTEM_PROMPT:
             payload = json.loads(user)
-            raw = await self.rank(payload["user_request"],
-                                  {"requirements": payload["requirements"]},
-                                  payload["candidates"])
+            raw = await self.rank(
+                payload["user_request"],
+                {"requirements": payload["requirements"]},
+                payload["candidates"],
+            )
         else:
             raise AssertionError(f"unexpected system prompt: {system[:40]}")
-        call = LLMCallMetrics(alias=model, model=f"provider/{model}", prompt_tokens=12,
-                              completion_tokens=6, duration_ms=34, cost_usd=self.cost_usd)
+        call = LLMCallMetrics(
+            alias=model,
+            model=f"provider/{model}",
+            prompt_tokens=12,
+            completion_tokens=6,
+            duration_ms=34,
+            cost_usd=self.cost_usd,
+        )
         return LLMResult(value=schema.model_validate(raw), calls=[call])
 
 
@@ -76,8 +97,9 @@ async def _no_progress(message: str) -> None:
 
 
 def _dossier() -> ContextDossier:
-    return ContextDossier(run_id=uuid4(), session_id=uuid4(),
-                          user_query="gaming laptop under 50000 TL")
+    return ContextDossier(
+        run_id=uuid4(), session_id=uuid4(), user_query="gaming laptop under 50000 TL"
+    )
 
 
 def _orchestrator() -> Orchestrator:
@@ -101,9 +123,11 @@ def test_resume_continues_from_snapshot_step():
     dossier = _dossier()
     dossier.state = RunState(
         current_step=Step.VALIDATE,
-        filters={"use_case": "gaming",
-                 "requirements": {"min_ram_gb": 16, "gpu": "dedicated"},
-                 "max_price": 50000},
+        filters={
+            "use_case": "gaming",
+            "requirements": {"min_ram_gb": 16, "gpu": "dedicated"},
+            "max_price": 50000,
+        },
         product_ids=["1", "2", "3", "4", "5", "6"],
     )
 
@@ -123,8 +147,11 @@ class FailingCallLLM(FakeLLM):
     """The request reaches the LLM layer but fails there (e.g. a timeout)."""
 
     async def ask_json(self, model, system, user, schema, temperature=None):
-        calls = [LLMCallMetrics(alias=model, model=None, prompt_tokens=None,
-                                completion_tokens=None, duration_ms=50)]
+        calls = [
+            LLMCallMetrics(
+                alias=model, model=None, prompt_tokens=None, completion_tokens=None, duration_ms=50
+            )
+        ]
         raise LLMCallFailed("LLM request failed (albot-cheap): timeout", calls) from TimeoutError()
 
 
@@ -134,13 +161,18 @@ class FakeRepository:
     def __init__(self):
         self.checkpoints: list[dict] = []
 
-    async def save_checkpoint(self, dossier, *, current_step=None, status=None,
-                              last_error=None, finished=False):
-        self.checkpoints.append({
-            "events": [e["kind"] for e in dossier.events[dossier.saved:]],
-            "current_step": current_step, "status": status, "last_error": last_error,
-            "snapshot_step": dossier.state.current_step,
-        })
+    async def save_checkpoint(
+        self, dossier, *, current_step=None, status=None, last_error=None, finished=False
+    ):
+        self.checkpoints.append(
+            {
+                "events": [e["kind"] for e in dossier.events[dossier.saved :]],
+                "current_step": current_step,
+                "status": status,
+                "last_error": last_error,
+                "snapshot_step": dossier.state.current_step,
+            }
+        )
         dossier.saved = len(dossier.events)
 
     async def save_recommendations(self, run_id, recs):
@@ -268,9 +300,11 @@ def _validate_dossier(min_ram: int) -> ContextDossier:
     dossier = _dossier()
     dossier.state = RunState(
         current_step=Step.VALIDATE,
-        filters={"use_case": "gaming",
-                 "requirements": {"min_ram_gb": min_ram, "gpu": "dedicated"},
-                 "max_price": 50000},
+        filters={
+            "use_case": "gaming",
+            "requirements": {"min_ram_gb": min_ram, "gpu": "dedicated"},
+            "max_price": 50000,
+        },
         product_ids=["1", "2", "3", "4", "5", "6"],
     )
     return dossier
@@ -295,8 +329,9 @@ def test_validate_goes_on_to_rank_when_two_products_pass():
 def test_missing_step_fails_the_run_with_a_clear_error():
     repo = FakeRepository()
     steps = [PlanStep(), CollectStep(), ValidateStep()]  # no RANK
-    orchestrator = Orchestrator(steps, StepContext(llm=FakeLLM(), dataset=FakeDataset()),
-                                repository=repo)
+    orchestrator = Orchestrator(
+        steps, StepContext(llm=FakeLLM(), dataset=FakeDataset()), repository=repo
+    )
 
     final = asyncio.run(orchestrator.run(_dossier()))
 
@@ -333,7 +368,8 @@ def test_each_llm_call_is_journaled_in_the_step_checkpoint():
 
     calls = [e for e in dossier.events if e["kind"] == "llm_call"]
     assert [(e["actor"], e["step"]) for e in calls] == [
-        ("llm_cheap", "plan"), ("llm_strong", "rank"),
+        ("llm_cheap", "plan"),
+        ("llm_strong", "rank"),
     ]
     assert calls[0]["data"]["prompt_tokens"] == 12
     assert calls[0]["public_message"] is None  # internal row: never published
@@ -364,7 +400,8 @@ def test_llm_cost_feeds_the_cost_cap():
     dossier = _dossier()
     orchestrator = Orchestrator(
         [PlanStep(), CollectStep(), LoopingValidateStep(), RankStep()],
-        StepContext(llm=FakeLLM(cost_usd=0.6), dataset=FakeDataset()), repository=None,
+        StepContext(llm=FakeLLM(cost_usd=0.6), dataset=FakeDataset()),
+        repository=None,
     )
 
     final = asyncio.run(orchestrator.run(dossier))

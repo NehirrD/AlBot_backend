@@ -35,9 +35,7 @@ class LLMAdapter(BaseLLMAdapter):
         if not proxy_base_url.endswith("/v1"):
             proxy_base_url += "/v1"
 
-        self.client = AsyncOpenAI(
-            base_url=proxy_base_url, api_key=llm_settings.LITELLM_API_KEY
-        )
+        self.client = AsyncOpenAI(base_url=proxy_base_url, api_key=llm_settings.LITELLM_API_KEY)
         self.default_model = llm_settings.LITELLM_MODEL
 
     async def generate(self, request: LLMRequestDto) -> LLMResponseDto:
@@ -45,10 +43,7 @@ class LLMAdapter(BaseLLMAdapter):
         try:
             params = {
                 "model": request.model or self.default_model,
-                "messages": [
-                    message.model_dump(exclude_none=True)
-                    for message in request.messages
-                ],
+                "messages": [message.model_dump(exclude_none=True) for message in request.messages],
                 "temperature": request.temperature,
                 "max_tokens": request.max_tokens,
             }
@@ -64,18 +59,12 @@ class LLMAdapter(BaseLLMAdapter):
             }
 
             params.update(
-                {
-                    key: value
-                    for key, value in optional_params.items()
-                    if value is not None
-                }
+                {key: value for key, value in optional_params.items() if value is not None}
             )
 
             # The raw response gives access to the headers: LiteLLM Proxy reports
             # the cost of the call in x-litellm-response-cost.
-            raw_response = await self.client.chat.completions.with_raw_response.create(
-                **params
-            )
+            raw_response = await self.client.chat.completions.with_raw_response.create(**params)
             response = raw_response.parse()
 
             if not response.choices:
@@ -91,9 +80,7 @@ class LLMAdapter(BaseLLMAdapter):
 
             raw_tool_calls = choice.message.tool_calls or []
             tool_calls = [
-                call.model_dump(mode="json")
-                if hasattr(call, "model_dump")
-                else call
+                call.model_dump(mode="json") if hasattr(call, "model_dump") else call
                 for call in raw_tool_calls
             ]
 
@@ -128,23 +115,15 @@ class LLMAdapter(BaseLLMAdapter):
         except APIConnectionError as error:
             raise LLMConnectionError("Could not connect to LiteLLM Proxy.") from error
         except AuthenticationError as error:
-            raise LLMAuthenticationError(
-                "LiteLLM Proxy authentication failed."
-            ) from error
+            raise LLMAuthenticationError("LiteLLM Proxy authentication failed.") from error
         except RateLimitError as error:
             raise LLMRateLimitError("LLM request rate limit exceeded.") from error
         except APIStatusError as error:
             if error.status_code in (400, 404, 422):
-                raise LLMRequestError(
-                    f"LLM request rejected: HTTP {error.status_code}."
-                ) from error
+                raise LLMRequestError(f"LLM request rejected: HTTP {error.status_code}.") from error
             if error.status_code >= 500:
-                raise LLMProviderError(
-                    f"LLM provider error: HTTP {error.status_code}."
-                ) from error
-            raise LLMAdapterError(
-                f"LiteLLM Proxy returned HTTP {error.status_code}."
-            ) from error
+                raise LLMProviderError(f"LLM provider error: HTTP {error.status_code}.") from error
+            raise LLMAdapterError(f"LiteLLM Proxy returned HTTP {error.status_code}.") from error
         except Exception as error:
             raise LLMAdapterError(f"Unexpected LLM error: {error}") from error
 

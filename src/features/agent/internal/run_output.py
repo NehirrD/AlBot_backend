@@ -10,6 +10,7 @@ The orchestrator uses it in this order for every save (docs/architecture.md, sec
 The final result (recommendation reasons) goes through ``check_recommendations()``
 before it is saved.
 """
+
 import logging
 from uuid import UUID
 
@@ -29,7 +30,9 @@ class RunOutput:
         """Runs the egress pipeline. Returns the (maybe masked) text, or None if a guard blocked it."""
         result = await self.egress.run(GuardPayload(text=text))
         if not result.passed:
-            logger.warning("egress blocked a message (guard=%s): %s", result.blocked_by, result.reason)
+            logger.warning(
+                "egress blocked a message (guard=%s): %s", result.blocked_by, result.reason
+            )
             return None
         return result.payload.text
 
@@ -64,4 +67,6 @@ class RunOutput:
             try:
                 await self.bus.publish(run_id, public)
             except Exception:
-                logger.exception("run=%s seq=%s could not publish progress to Redis", run_id, event["seq"])
+                logger.exception(
+                    "run=%s seq=%s could not publish progress to Redis", run_id, event["seq"]
+                )

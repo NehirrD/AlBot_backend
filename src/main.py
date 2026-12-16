@@ -4,7 +4,13 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from core.config import settings
-from core.exceptions import ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
+from core.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    UnauthorizedError,
+    ValidationError,
+)
 from core.rabbitmq import declare_topology, get_broker
 from core.redis import get_redis
 from features.auth.dependencies import CurrentUser, get_current_user, require_role
@@ -25,7 +31,7 @@ async def lifespan(app: FastAPI):
         await get_redis().aclose()  # used by the SSE endpoint; connects lazily on first use
 
 
-app=FastAPI(
+app = FastAPI(
     lifespan=lifespan,
     swagger_ui_init_oauth={
         "clientId": settings.ZITADEL_CLIENT_ID,
@@ -34,10 +40,11 @@ app=FastAPI(
             "openid profile email "
             f"urn:zitadel:iam:org:project:id:{settings.ZITADEL_PROJECT_ID}:aud "
             "urn:zitadel:iam:org:projects:roles"
-)
-    }
+        ),
+    },
 )
 app.include_router(agent_router)
+
 
 @app.exception_handler(UnauthorizedError)
 async def unauthorized_handler(request: Request, exc: UnauthorizedError):
@@ -73,4 +80,3 @@ async def me(user: CurrentUser = Depends(get_current_user)):
 @app.get("/admin-only")
 async def admin_only(user: CurrentUser = Depends(require_role("admin"))):
     return {"message": "Merhaba admin"}
-

@@ -35,8 +35,10 @@ def test_unknown_tool_is_rejected():
         asyncio.run(tool_box.call("does_not_exist", {}))
 
 
-@pytest.mark.parametrize("raw_args", [{}, {"query": ""}, {"query": "x", "max_results": 0},
-                                      {"query": "x", "max_results": "many"}])
+@pytest.mark.parametrize(
+    "raw_args",
+    [{}, {"query": ""}, {"query": "x", "max_results": 0}, {"query": "x", "max_results": "many"}],
+)
 def test_invalid_args_are_rejected(raw_args):
     tool_box, fake = _tool_box()
     with pytest.raises(InvalidToolArgsError):

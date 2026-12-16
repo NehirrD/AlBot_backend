@@ -36,6 +36,7 @@ How to add a new tool
 You never validate arguments or handle timeouts yourself: ``internal/tool_box.py``
 checks the LLM's arguments against ``Args`` and stops slow tools.
 """
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import ClassVar
@@ -57,7 +58,9 @@ class ToolResult:
     """What a tool returns."""
 
     content: str  # short text the LLM will read; keep it compact
-    data: dict = field(default_factory=dict)  # structured result for our own code (not sent to the LLM)
+    data: dict = field(
+        default_factory=dict
+    )  # structured result for our own code (not sent to the LLM)
     sources: list[str] = field(default_factory=list)  # URLs the answer is based on
 
 

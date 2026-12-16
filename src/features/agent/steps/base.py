@@ -30,6 +30,7 @@ Rules
 - ``data`` is written to the journal (``context_log``); keep it small.
 - Set ``next`` only when you want to leave the default path; the FSM checks it.
 """
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from collections.abc import Awaitable, Callable
@@ -39,6 +40,7 @@ from features.agent.internal.gateways import StepContext
 from features.agent.internal.llm_client import LLMCallMetrics
 
 ProgressEmitter = Callable[[str], Awaitable[None]]
+
 
 @dataclass
 class StepResult:
@@ -58,4 +60,6 @@ class BaseStep(ABC):
     name: Step
 
     @abstractmethod
-    async def run(self, context_dossier: ContextDossier, ctx: StepContext, progress: ProgressEmitter) -> StepResult: ...
+    async def run(
+        self, context_dossier: ContextDossier, ctx: StepContext, progress: ProgressEmitter
+    ) -> StepResult: ...

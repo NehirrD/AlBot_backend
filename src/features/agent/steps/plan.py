@@ -16,8 +16,11 @@ class PlanStep(BaseStep):
         state = context_dossier.state
         # round > 1 and earlier filters exist -> this is a re-plan round
         replanning = state.round > 1 and state.filters is not None
-        await progress("Kriterlerini yeniden değerlendiriyorum..." if replanning
-                       else "İsteğini analiz ediyorum, bu birkaç saniye sürebilir...")
+        await progress(
+            "Kriterlerini yeniden değerlendiriyorum..."
+            if replanning
+            else "İsteğini analiz ediyorum, bu birkaç saniye sürebilir..."
+        )
         if replanning:
             payload = {
                 "user_request": context_dossier.user_query,
@@ -28,7 +31,10 @@ class PlanStep(BaseStep):
         else:
             system, user = PLAN_SYSTEM_PROMPT, context_dossier.user_query
         result = await ctx.llm.ask_json(
-            model=PLAN_MODEL, system=system, user=user, schema=SearchFilters,
+            model=PLAN_MODEL,
+            system=system,
+            user=user,
+            schema=SearchFilters,
             temperature=PLAN_TEMPERATURE,
         )
         filters = result.value

@@ -1,6 +1,10 @@
 from features.agent.categories.base import Verdict, price_within_budget
 from features.agent.categories.laptop import (
-    LaptopProfile, LaptopRequirements, LaptopSpecs, dedicated_gpu_if_required, min_ram,
+    LaptopProfile,
+    LaptopRequirements,
+    LaptopSpecs,
+    dedicated_gpu_if_required,
+    min_ram,
 )
 
 
@@ -25,12 +29,18 @@ def test_price_rule():
     assert price_within_budget(req, LaptopSpecs(price=42000)) == Verdict.PASS
     assert price_within_budget(req, LaptopSpecs(price=55000)) == Verdict.FAIL
     assert price_within_budget(req, LaptopSpecs()) == Verdict.UNKNOWN
-    assert price_within_budget(LaptopRequirements(min_price=30000), LaptopSpecs(price=20000)) == Verdict.FAIL
+    assert (
+        price_within_budget(LaptopRequirements(min_price=30000), LaptopSpecs(price=20000))
+        == Verdict.FAIL
+    )
 
 
 def test_profile_combines_rules():
     req = LaptopRequirements(min_ram_gb=16, gpu="dedicated", max_price=50000)
-    assert LaptopProfile.check(req, LaptopSpecs(price=42000, ram_gb=16, gpu="RTX 4050")) == Verdict.PASS
+    assert (
+        LaptopProfile.check(req, LaptopSpecs(price=42000, ram_gb=16, gpu="RTX 4050"))
+        == Verdict.PASS
+    )
     assert LaptopProfile.check(req, LaptopSpecs(price=42000, ram_gb=16)) == Verdict.UNKNOWN
     # FAIL wins over UNKNOWN
     assert LaptopProfile.check(req, LaptopSpecs(price=42000, ram_gb=8)) == Verdict.FAIL

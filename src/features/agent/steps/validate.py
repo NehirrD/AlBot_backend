@@ -1,6 +1,8 @@
 from features.agent.internal.fsm import Step
 from features.agent.steps.base import BaseStep, StepResult
+
 MIN_VALID_PRODUCTS = 2  # below this, go back to PLAN and re-evaluate the criteria
+
 
 class ValidateStep(BaseStep):
     name = Step.VALIDATE

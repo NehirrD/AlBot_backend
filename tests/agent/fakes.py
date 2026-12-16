@@ -1,4 +1,5 @@
 """In-memory fakes for the agent tests: no database, no RabbitMQ, no Redis, no LLM."""
+
 from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
@@ -10,6 +11,7 @@ from features.agent.pipelines.egress import EgressPipeline
 from features.agent.pipelines.guards.max_length import MaxLengthGuard
 from features.agent.pipelines.ingress import IngressPipeline
 from datetime import datetime, timezone
+
 
 class FakeRun:
     def __init__(self, run_id: UUID, session_id: UUID, status: RunStatus = RunStatus.QUEUED):
@@ -38,8 +40,12 @@ class FakeRepository:
         self.journal: dict[UUID, list[dict]] = {}  # job id -> journal events
         self.log: list[str] = []  # call order, shared with FakeProgressBus in some tests
 
-    def add_run(self, status: RunStatus = RunStatus.QUEUED, owner: str = "u1",
-                journal: list[dict] | None = None) -> UUID:
+    def add_run(
+        self,
+        status: RunStatus = RunStatus.QUEUED,
+        owner: str = "u1",
+        journal: list[dict] | None = None,
+    ) -> UUID:
         run_id = uuid4()
         self.runs[run_id] = FakeRun(run_id, uuid4(), status)
         self.owners[run_id] = owner
@@ -70,8 +76,9 @@ class FakeRepository:
         job = self.runs.get(run_id)
         if job is None:
             return None
-        dossier = ContextDossier(run_id=run_id, session_id=job.session_id,
-                                 user_query=self.messages.get(run_id, "laptop"))
+        dossier = ContextDossier(
+            run_id=run_id, session_id=job.session_id, user_query=self.messages.get(run_id, "laptop")
+        )
         dossier.add("user_message", "user", summary=dossier.user_query)
         dossier.saved = 1
         return dossier
@@ -105,8 +112,9 @@ class FakeOrchestrator:
         self.error = error
         self.ran: list[UUID] = []
 
-    async def run(self, dossier: ContextDossier, start: Step | None = None,
-                  after_step=None) -> Step:
+    async def run(
+        self, dossier: ContextDossier, start: Step | None = None, after_step=None
+    ) -> Step:
         if self.error is not None:
             raise self.error
         self.ran.append(dossier.run_id)
@@ -128,8 +136,12 @@ class FakeProgressBus:
     (dicts, or None for an idle tick) and then stops.
     """
 
-    def __init__(self, live: list[dict | None] | None = None, log: list[str] | None = None,
-                 fail: bool = False):
+    def __init__(
+        self,
+        live: list[dict | None] | None = None,
+        log: list[str] | None = None,
+        fail: bool = False,
+    ):
         self.live = live or []
         self.log = log if log is not None else []
         self.fail = fail
@@ -162,7 +174,7 @@ class JournalRepository:
         self.recommendations: list[dict] = []
 
     async def save_checkpoint(self, dossier: ContextDossier, **values) -> None:
-        for event in dossier.events[dossier.saved:]:
+        for event in dossier.events[dossier.saved :]:
             self.log.append(f"journal:{event['seq']}")
             self.journal.append(dict(event))
         self.updates.append(values)
@@ -183,8 +195,14 @@ class FakeSessions:
         return session_id or uuid4()
 
 
-def make_facade(repository=None, orchestrator=None, publisher=None, sessions=None,
-                max_chars: int = 2000, progress_bus=None) -> AgentFacade:
+def make_facade(
+    repository=None,
+    orchestrator=None,
+    publisher=None,
+    sessions=None,
+    max_chars: int = 2000,
+    progress_bus=None,
+) -> AgentFacade:
     return AgentFacade(
         repository=repository or FakeRepository(),
         orchestrator=orchestrator or FakeOrchestrator(),

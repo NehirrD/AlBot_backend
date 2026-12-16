@@ -22,6 +22,7 @@ Why the queues look like this (see docs/architecture.md, "RabbitMQ rules"):
 Constructing a ``RabbitBroker`` does not open a connection. Only ``connect()`` /
 ``start()`` do, so importing this module is safe in tests.
 """
+
 from functools import cache
 from uuid import UUID
 

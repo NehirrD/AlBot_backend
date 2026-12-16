@@ -3,6 +3,7 @@
 This adapter only talks HTTP to SearXNG. It knows nothing about prompts, steps
 or agent runs; tools (see ``features/agent/tools``) build on top of it.
 """
+
 import httpx
 from pydantic import BaseModel
 
@@ -24,8 +25,12 @@ class SearxngError(Exception):
 class SearxngAdapter:
     """Calls ``GET {base_url}/search?q=...&format=json`` and returns SearchHit models."""
 
-    def __init__(self, base_url: str | None = None, timeout_seconds: float = 10.0,
-                 client: httpx.AsyncClient | None = None):
+    def __init__(
+        self,
+        base_url: str | None = None,
+        timeout_seconds: float = 10.0,
+        client: httpx.AsyncClient | None = None,
+    ):
         # Creating an AsyncClient does not open a connection; that happens on the first request.
         self.client = client or httpx.AsyncClient(
             base_url=(base_url or settings.SEARXNG_URL).rstrip("/"),
@@ -53,11 +58,13 @@ class SearxngAdapter:
         for item in results:
             if not isinstance(item, dict) or not item.get("url"):
                 continue
-            hits.append(SearchHit(
-                title=str(item.get("title") or ""),
-                url=str(item["url"]),
-                snippet=str(item.get("content") or ""),
-            ))
+            hits.append(
+                SearchHit(
+                    title=str(item.get("title") or ""),
+                    url=str(item["url"]),
+                    snippet=str(item.get("content") or ""),
+                )
+            )
             if len(hits) >= limit:
                 break
         return hits

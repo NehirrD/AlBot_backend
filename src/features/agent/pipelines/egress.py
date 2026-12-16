@@ -1,4 +1,5 @@
 """EgressPipeline: runs on everything sent to the user."""
+
 from features.agent.pipelines.base import Pipeline
 
 

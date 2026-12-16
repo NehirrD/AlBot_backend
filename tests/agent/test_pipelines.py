@@ -17,7 +17,9 @@ class AppendGuard(Guard):
 
     async def check(self, payload: GuardPayload) -> GuardResult:
         self.log.append(self.name)
-        return GuardResult.ok(GuardPayload(text=payload.text + self.letter, metadata=payload.metadata))
+        return GuardResult.ok(
+            GuardPayload(text=payload.text + self.letter, metadata=payload.metadata)
+        )
 
 
 class BlockGuard(Guard):
@@ -91,7 +93,9 @@ def test_banned_words_guard_masks_whole_words_only():
 
     masked = asyncio.run(guard.check(GuardPayload(text="Bu SALAK bir fikir"))).payload.text
     assert masked == f"Bu {WORD_MASK} bir fikir"
-    assert asyncio.run(guard.check(GuardPayload(text="salakca"))).payload is None  # not a whole word
+    assert (
+        asyncio.run(guard.check(GuardPayload(text="salakca"))).payload is None
+    )  # not a whole word
 
 
 def test_egress_pipeline_runs_registered_guards_in_order():

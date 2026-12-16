@@ -63,8 +63,9 @@ class LLMClient:
         if model not in ("albot-cheap", "albot-strong"):
             raise ValueError(f"Unsupported LLM model alias: {model}")
 
-    async def _generate(self, request: LLMRequestDto, alias: str,
-                        calls: list[LLMCallMetrics]) -> LLMResponseDto:
+    async def _generate(
+        self, request: LLMRequestDto, alias: str, calls: list[LLMCallMetrics]
+    ) -> LLMResponseDto:
         """Sends one request and appends its metrics to ``calls``.
         An adapter error becomes LLMCallFailed (raised from the original error).
         """
@@ -73,24 +74,39 @@ class LLMClient:
             response = await self.adapter.generate(request)
         except Exception as error:
             duration_ms = round((perf_counter() - start_time) * 1000)
-            calls.append(LLMCallMetrics(alias=alias, model=None, prompt_tokens=None,
-                                        completion_tokens=None, duration_ms=duration_ms))
+            calls.append(
+                LLMCallMetrics(
+                    alias=alias,
+                    model=None,
+                    prompt_tokens=None,
+                    completion_tokens=None,
+                    duration_ms=duration_ms,
+                )
+            )
             raise LLMCallFailed(f"LLM request failed ({alias}): {error}", calls) from error
         duration_ms = round((perf_counter() - start_time) * 1000)
-        calls.append(LLMCallMetrics(
-            alias=alias,
-            model=response.model,
-            prompt_tokens=response.prompt_tokens,
-            completion_tokens=response.completion_tokens,
-            reasoning_tokens=response.reasoning_tokens,
-            duration_ms=duration_ms,
-            cost_usd=response.cost_usd,
-        ))
+        calls.append(
+            LLMCallMetrics(
+                alias=alias,
+                model=response.model,
+                prompt_tokens=response.prompt_tokens,
+                completion_tokens=response.completion_tokens,
+                reasoning_tokens=response.reasoning_tokens,
+                duration_ms=duration_ms,
+                cost_usd=response.cost_usd,
+            )
+        )
         return response
 
     @classmethod
-    def _request(cls, model: str, system: str, user: str, temperature: float,
-                 response_format: dict | None = None) -> LLMRequestDto:
+    def _request(
+        cls,
+        model: str,
+        system: str,
+        user: str,
+        temperature: float,
+        response_format: dict | None = None,
+    ) -> LLMRequestDto:
         return LLMRequestDto(
             model=model,
             messages=[
@@ -131,8 +147,9 @@ class LLMClient:
         last_error: ValidationError | None = None
 
         for attempt in range(self.MAX_JSON_ATTEMPTS):
-            request = self._request(model, system, current_user, temperature,
-                                    response_format={"type": "json_object"})
+            request = self._request(
+                model, system, current_user, temperature, response_format={"type": "json_object"}
+            )
             response = await self._generate(request, model, calls)
             try:
                 value = schema.model_validate_json(response.content)

@@ -8,18 +8,23 @@ from features.catalog.models import StockStatus
 # Categories
 # Users cannot create or edit categories. Only the Refine admin panel does.
 
-#Admin creates new category
+
+# Admin creates new category
 class CategoryCreateRequest(BaseModel):
-    slug: str = Field(min_length=2, max_length=50, pattern=r"^[a-z0-9_-]+$")  # short name used in code
+    slug: str = Field(
+        min_length=2, max_length=50, pattern=r"^[a-z0-9_-]+$"
+    )  # short name used in code
     name: str = Field(min_length=1, max_length=100)  # name shown in the UI
     is_active: bool = True
 
-#Admin changes a category
+
+# Admin changes a category
 class CategoryUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     is_active: bool | None = None
 
-#category that shown in UI and admin panel
+
+# category that shown in UI and admin panel
 class CategoryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
@@ -28,19 +33,18 @@ class CategoryResponse(BaseModel):
     is_active: bool
 
 
-
 # Category criteria (admin only)
 
 
-#admin adds a new criteria version for a category.
-#We should never edit an old version, so old searches stay explainable.
+# admin adds a new criteria version for a category.
+# We should never edit an old version, so old searches stay explainable.
 class CategoryCriteriaCreateRequest(BaseModel):
     criteria_schema: dict[str, Any]
     prompt_template: str = Field(min_length=1)
     is_active: bool = True
 
 
-#One version of the criteria of a category.
+# One version of the criteria of a category.
 class CategoryCriteriaResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
@@ -52,10 +56,10 @@ class CategoryCriteriaResponse(BaseModel):
     created_at: datetime
 
 
-
 # Products
 
-#A product as users see it (search results, favorites)
+
+# A product as users see it (search results, favorites)
 class ProductResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
@@ -68,17 +72,18 @@ class ProductResponse(BaseModel):
     image_url: str | None = None
     specs: dict[str, Any] | None = None  # cleaned specs - Ram
     stock_status: StockStatus
-    scraped_at: datetime  #last fetch
+    scraped_at: datetime  # last fetch
 
 
-#Product view for admins. raw crawler data so we can check parsing problems
+# Product view for admins. raw crawler data so we can check parsing problems
 class AdminProductResponse(ProductResponse):
     external_id: str
     content_hash: str | None = None
     raw_data: dict[str, Any] | None = None
     updated_at: datetime
 
-#Admin fixes a product by hand when the crawler got something wrong
+
+# Admin fixes a product by hand when the crawler got something wrong
 class ProductUpdateRequest(BaseModel):
     title: str | None = Field(default=None, min_length=1)
     category_id: UUID | None = None
@@ -86,8 +91,8 @@ class ProductUpdateRequest(BaseModel):
     stock_status: StockStatus | None = None
 
 
-
 # Favorites
+
 
 class FavoriteCreateRequest(BaseModel):
     product_id: UUID

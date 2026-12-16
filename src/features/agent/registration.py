@@ -8,6 +8,7 @@ what you see here.
 Nothing is created at import time. Objects are built by the ``build_*``
 functions, and the router gets the facade through ``get_agent_facade()``.
 """
+
 from functools import cache
 
 from faststream.rabbit import RabbitBroker
@@ -89,7 +90,9 @@ def build_progress_bus() -> RedisProgressBus:
     return RedisProgressBus(get_redis())
 
 
-def build_orchestrator(repository: AgentRepository, output: RunOutput | None = None) -> Orchestrator:
+def build_orchestrator(
+    repository: AgentRepository, output: RunOutput | None = None
+) -> Orchestrator:
     ctx = StepContext(llm=LLMClient(create_llm_adapter()), dataset=FakeDataset())
     return Orchestrator(build_steps(), ctx, repository, output)
 

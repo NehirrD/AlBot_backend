@@ -26,6 +26,7 @@ The logic lives in ``process_run_requested`` / ``process_dead_letter`` so tests
 can call them with a fake facade. The two subscriber functions only add the
 FastStream wiring.
 """
+
 import logging
 import os
 import socket
@@ -111,7 +112,9 @@ async def process_run_requested(raw: bytes, facade: AgentFacade, worker: str) ->
         raise RejectMessage(requeue=True) from e
 
     if final is None:
-        logger.info("run=%s not claimed (another worker holds it, or it is finished); skipping", run_id)
+        logger.info(
+            "run=%s not claimed (another worker holds it, or it is finished); skipping", run_id
+        )
     else:
         logger.info("run=%s finished at step=%s", run_id, final.value)
 
@@ -152,7 +155,8 @@ async def on_run_requested(message: RabbitMessage) -> None:
 
 # Binding the DLQ to the fanout DLX here also declares both, so the worker
 # alone sets up the full topology.
-@broker.subscriber(AGENT_RUNS_DLQ, AGENT_RUNS_DLX, channel=WORKER_CHANNEL,
-                   ack_policy=AckPolicy.REJECT_ON_ERROR)
+@broker.subscriber(
+    AGENT_RUNS_DLQ, AGENT_RUNS_DLX, channel=WORKER_CHANNEL, ack_policy=AckPolicy.REJECT_ON_ERROR
+)
 async def on_dead_letter(message: RabbitMessage) -> None:
     await process_dead_letter(message.body, get_facade())

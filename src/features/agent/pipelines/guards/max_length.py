@@ -1,4 +1,5 @@
 """Ingress guard: rejects messages that are too long."""
+
 from features.agent.pipelines.base import Guard, GuardPayload, GuardResult
 
 

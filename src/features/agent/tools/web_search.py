@@ -1,4 +1,5 @@
 """web_search: searches the web through SearXNG."""
+
 from pydantic import BaseModel, Field
 
 from features.agent.tools.base import BaseTool, ToolContext, ToolResult
@@ -16,8 +17,12 @@ class WebSearchTool(BaseTool):
     )
 
     class Args(BaseModel):
-        query: str = Field(min_length=1, description="The search query, e.g. 'Lenovo LOQ RTX 4050 RAM'.")
-        max_results: int = Field(default=5, ge=1, le=10, description="How many results to return (1-10).")
+        query: str = Field(
+            min_length=1, description="The search query, e.g. 'Lenovo LOQ RTX 4050 RAM'."
+        )
+        max_results: int = Field(
+            default=5, ge=1, le=10, description="How many results to return (1-10)."
+        )
 
     async def run(self, args: "WebSearchTool.Args", ctx: ToolContext) -> ToolResult:
         hits = await ctx.searxng.search(args.query, limit=args.max_results)

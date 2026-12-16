@@ -25,8 +25,13 @@ from features.agent.steps.rank import RankResponse, RankStep
 
 
 def _metrics(alias, prompt_tokens=12):
-    return LLMCallMetrics(alias=alias, model=f"provider/{alias}", prompt_tokens=prompt_tokens,
-                          completion_tokens=6, duration_ms=34)
+    return LLMCallMetrics(
+        alias=alias,
+        model=f"provider/{alias}",
+        prompt_tokens=prompt_tokens,
+        completion_tokens=6,
+        duration_ms=34,
+    )
 
 
 async def _no_progress(message: str) -> None:
@@ -40,8 +45,13 @@ class FakeLLMClient:
 
     async def ask_json(self, model, system, user, schema, temperature=None):
         self.requests.append(
-            {"model": model, "system": system, "user": user, "schema": schema,
-             "temperature": temperature}
+            {
+                "model": model,
+                "system": system,
+                "user": user,
+                "schema": schema,
+                "temperature": temperature,
+            }
         )
         value = self.values[schema]
         return LLMResult(
@@ -85,8 +95,7 @@ def test_replan_goes_through_ask_json_with_previous_filters():
     llm = FakeLLMClient({SearchFilters: loose})
     dossier = ContextDossier(uuid4(), uuid4(), "Oyun laptopu")
     strict = {"requirements": {"min_ram_gb": 32, "gpu": "dedicated"}, "max_price": 50000}
-    dossier.state = RunState(round=2, filters=strict,
-                             product_ids=["1", "2", "3"], valid_ids=["1"])
+    dossier.state = RunState(round=2, filters=strict, product_ids=["1", "2", "3"], valid_ids=["1"])
 
     result = asyncio.run(
         PlanStep().run(dossier, StepContext(llm=llm, dataset=FakeDataset()), _no_progress)
@@ -197,8 +206,15 @@ def test_rank_adapter_failure_keeps_fallback_and_failed_call_telemetry():
         {"id": "p1", "title": "Laptop 1", "price": 1000, "ram_gb": 8, "gpu": "RTX"},
         {"id": "p2", "title": "Laptop 2", "price": 900, "ram_gb": 32, "gpu": "RTX"},
     ]
-    calls = [LLMCallMetrics(alias="albot-strong", model=None, prompt_tokens=None,
-                            completion_tokens=None, duration_ms=60)]
+    calls = [
+        LLMCallMetrics(
+            alias="albot-strong",
+            model=None,
+            prompt_tokens=None,
+            completion_tokens=None,
+            duration_ms=60,
+        )
+    ]
 
     class TimingOutLLMClient:
         async def ask_json(self, model, system, user, schema, temperature=None):
@@ -206,8 +222,9 @@ def test_rank_adapter_failure_keeps_fallback_and_failed_call_telemetry():
 
     dossier = _rank_dossier(products)
     result = asyncio.run(
-        RankStep().run(dossier, StepContext(TimingOutLLMClient(), ListDataset(products)),
-                       _no_progress)
+        RankStep().run(
+            dossier, StepContext(TimingOutLLMClient(), ListDataset(products)), _no_progress
+        )
     )
 
     assert [rec["product_id"] for rec in dossier.state.recommendations] == ["p2", "p1"]

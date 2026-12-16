@@ -4,6 +4,7 @@ PLACEHOLDER. The word list is tiny and hard-coded so the egress pipeline has a
 second guard to show ordering. Replace it with a real list (or a real
 moderation check) before relying on it.
 """
+
 import re
 
 from features.agent.pipelines.base import Guard, GuardPayload, GuardResult

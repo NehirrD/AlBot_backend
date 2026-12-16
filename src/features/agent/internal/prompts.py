@@ -1,5 +1,3 @@
-
-
 PLAN_SYSTEM_PROMPT = """You are the requirements analyst of a laptop shopping assistant.
 The user describes what they need in everyday words (Turkish or English).
 Work out what hardware that use case really needs, then reply with ONLY a JSON object

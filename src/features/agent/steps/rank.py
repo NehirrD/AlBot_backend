@@ -68,8 +68,12 @@ class RankStep(BaseStep):
             recs = self._fallback(products)
 
         state.recommendations = [
-            {"rank": r["rank"], "product_id": str(r["product"]["id"]),
-             "score": r["score"], "reason": r["reason"]}
+            {
+                "rank": r["rank"],
+                "product_id": str(r["product"]["id"]),
+                "score": r["score"],
+                "reason": r["reason"],
+            }
             for r in recs
         ]
         return StepResult(
@@ -88,12 +92,14 @@ class RankStep(BaseStep):
             if pid not in by_id or pid in seen:  # skip invented or repeated ids
                 continue
             seen.add(pid)
-            recs.append({
-                "rank": len(recs) + 1,
-                "product": by_id[pid],  # product data comes from our data, not from the LLM
-                "score": RankStep._score(item.get("score")),
-                "reason": str(item.get("reason", "")).strip(),
-            })
+            recs.append(
+                {
+                    "rank": len(recs) + 1,
+                    "product": by_id[pid],  # product data comes from our data, not from the LLM
+                    "score": RankStep._score(item.get("score")),
+                    "reason": str(item.get("reason", "")).strip(),
+                }
+            )
             if len(recs) == TOP_N:
                 break
         return recs
@@ -110,7 +116,11 @@ class RankStep(BaseStep):
         # if the LLM fails: most RAM first, then lowest price
         best = sorted(products, key=lambda p: (-(p.get("ram_gb") or 0), p["price"]))[:TOP_N]
         return [
-            {"rank": i, "product": p, "score": None,
-             "reason": f"{p.get('ram_gb')} GB RAM, {p.get('gpu')}, {p['price']} TL"}
+            {
+                "rank": i,
+                "product": p,
+                "score": None,
+                "reason": f"{p.get('ram_gb')} GB RAM, {p.get('gpu')}, {p['price']} TL",
+            }
             for i, p in enumerate(best, start=1)
         ]

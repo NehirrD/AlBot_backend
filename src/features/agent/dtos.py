@@ -6,24 +6,29 @@ from core.dtos import JsonDecimal
 from features.agent.models import RunStatus
 from features.catalog.dtos import ProductResponse
 
-#users message: input
+
+# users message: input
 class RunRequest(BaseModel):
     query: str
 
 
 class StartRunRequest(BaseModel):
     """Body of POST /agent/runs (see docs/api-contract.md, "start a run")."""
+
     message: str
     session_id: UUID | None = None  # None = start a new chat session
 
 
 class StartRunResponse(BaseModel):
     """202 body of POST /agent/runs: the run is queued, not finished."""
+
     run_id: UUID
     session_id: UUID
     status: RunStatus
 
+
 # Responses (users):
+
 
 class RunResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -35,7 +40,8 @@ class RunResponse(BaseModel):
     started_at: datetime
     finished_at: datetime | None = None
 
-#recommended product with its rank and the reasen why it was chosen
+
+# recommended product with its rank and the reasen why it was chosen
 class RecommendationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     rank: int
@@ -44,15 +50,15 @@ class RecommendationResponse(BaseModel):
     product: ProductResponse
 
 
-#Finished job response with 3 - 5 product list
+# Finished job response with 3 - 5 product list
 class RunResultResponse(RunResponse):
     recommendations: list[RecommendationResponse] = []
 
 
-
 # Responses (admin only):
 
-#job view w cost and errors
+
+# job view w cost and errors
 class AdminRunResponse(RunResponse):
     trigger_message_id: UUID | None = None
     tool_call_count: int

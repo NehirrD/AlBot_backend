@@ -8,6 +8,7 @@ class DatasetGateway(Protocol):
     async def all(self) -> list[dict]: ...
     async def get_many(self, ids: list[str]) -> list[dict]: ...
 
+
 class FakeDataset:
     _ROWS = [
         {
@@ -61,6 +62,7 @@ class FakeDataset:
     async def get_many(self, ids: list[str]) -> list[dict]:
         wanted = set(ids)
         return [p for p in await self.all() if str(p["id"]) in wanted]
+
 
 @dataclass
 class StepContext:

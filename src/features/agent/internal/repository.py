@@ -13,8 +13,8 @@ from features.catalog.models import Product
 from features.chat.models import ChatSession
 from features.agent.internal.run_state import RunState
 
-class AgentRepository:
 
+class AgentRepository:
     async def create_run(self, session_id: UUID) -> UUID:
         async with SessionLocal() as db:
             job = AgentRun(session_id=session_id)
@@ -35,11 +35,20 @@ class AgentRepository:
             job = AgentRun(session_id=session_id, status=RunStatus.QUEUED)
             db.add(job)
             await db.flush()  # sends the INSERT so job.id is known
-            db.add(ContextLog(
-                session_id=session_id, run_id=job.id, seq=1, kind="user_message",
-                actor="user", step=None, replan_round=1, summary=user_message,
-                public_message=None, data={},
-            ))
+            db.add(
+                ContextLog(
+                    session_id=session_id,
+                    run_id=job.id,
+                    seq=1,
+                    kind="user_message",
+                    actor="user",
+                    step=None,
+                    replan_round=1,
+                    summary=user_message,
+                    public_message=None,
+                    data={},
+                )
+            )
             run_id = job.id
             await db.commit()
             return run_id
@@ -96,8 +105,11 @@ class AgentRepository:
     def renew_statement(run_id: UUID, worker_id: str, lease_seconds: int) -> Update:
         return (
             update(AgentRun)
-            .where(AgentRun.id == run_id, AgentRun.claimed_by == worker_id,
-                   AgentRun.status == RunStatus.RUNNING)
+            .where(
+                AgentRun.id == run_id,
+                AgentRun.claimed_by == worker_id,
+                AgentRun.status == RunStatus.RUNNING,
+            )
             .values(lease_until=func.now() + timedelta(seconds=lease_seconds))
             .returning(AgentRun.id)
             .execution_options(synchronize_session=False)
@@ -120,8 +132,11 @@ class AgentRepository:
         async with SessionLocal() as db:
             await db.execute(
                 update(AgentRun)
-                .where(AgentRun.id == run_id, AgentRun.claimed_by == worker_id,
-                       AgentRun.status == RunStatus.RUNNING)
+                .where(
+                    AgentRun.id == run_id,
+                    AgentRun.claimed_by == worker_id,
+                    AgentRun.status == RunStatus.RUNNING,
+                )
                 .values(lease_until=func.now())
                 .execution_options(synchronize_session=False)
             )
@@ -136,8 +151,10 @@ class AgentRepository:
         async with SessionLocal() as db:
             result = await db.execute(
                 update(AgentRun)
-                .where(AgentRun.id == run_id,
-                       AgentRun.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]))
+                .where(
+                    AgentRun.id == run_id,
+                    AgentRun.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]),
+                )
                 .values(status=RunStatus.FAILED, last_error=error, finished_at=func.now())
                 .returning(AgentRun.id)
                 .execution_options(synchronize_session=False)
@@ -147,9 +164,14 @@ class AgentRepository:
             return changed
 
     @staticmethod
-    def _run_values(*, current_step: str | None, status: RunStatus | None,
-                    last_error: str | None, finished: bool,
-                    snapshot: dict | None) -> dict:
+    def _run_values(
+        *,
+        current_step: str | None,
+        status: RunStatus | None,
+        last_error: str | None,
+        finished: bool,
+        snapshot: dict | None,
+    ) -> dict:
         values: dict = {}
         if current_step is not None:
             values["current_step"] = current_step
@@ -187,32 +209,49 @@ class AgentRepository:
             "cost_usd": Decimal(str(cost)) if cost is not None else None,
         }
 
-    async def save_checkpoint(self, dossier: ContextDossier, *,
-                              current_step: str | None = None,
-                              status: RunStatus | None = None,
-                              last_error: str | None = None,
-                              finished: bool = False) -> None:
+    async def save_checkpoint(
+        self,
+        dossier: ContextDossier,
+        *,
+        current_step: str | None = None,
+        status: RunStatus | None = None,
+        last_error: str | None = None,
+        finished: bool = False,
+    ) -> None:
         """Writes the new journal events and the run row in ONE transaction and ONE commit.
         If it crashes halfway, either both are written or neither.
         dossier.saved only moves forward after the commit succeeded.
         """
-        new_events = dossier.events[dossier.saved:]
+        new_events = dossier.events[dossier.saved :]
         values = self._run_values(
-            current_step=current_step, status=status, last_error=last_error,
-            finished=finished, snapshot=dossier.state.to_dict(),
+            current_step=current_step,
+            status=status,
+            last_error=last_error,
+            finished=finished,
+            snapshot=dossier.state.to_dict(),
         )
         async with SessionLocal() as db:
             async with db.begin():
                 for e in new_events:
-                    db.add(ContextLog(
-                        session_id=dossier.session_id, run_id=dossier.run_id,
-                        seq=e["seq"], kind=e["kind"], actor=e["actor"], step=e["step"],
-                        replan_round=e["replan_round"], summary=e["summary"],
-                        public_message=e["public_message"], data=e["data"],
-                        **self._llm_call_columns(e),
-                    ))
+                    db.add(
+                        ContextLog(
+                            session_id=dossier.session_id,
+                            run_id=dossier.run_id,
+                            seq=e["seq"],
+                            kind=e["kind"],
+                            actor=e["actor"],
+                            step=e["step"],
+                            replan_round=e["replan_round"],
+                            summary=e["summary"],
+                            public_message=e["public_message"],
+                            data=e["data"],
+                            **self._llm_call_columns(e),
+                        )
+                    )
                 await db.execute(
-                    update(AgentRun).where(AgentRun.id == dossier.run_id).values(**values)
+                    update(AgentRun)
+                    .where(AgentRun.id == dossier.run_id)
+                    .values(**values)
                     .execution_options(synchronize_session=False)
                 )
         dossier.saved = len(dossier.events)
@@ -224,24 +263,34 @@ class AgentRepository:
     async def run_belongs_to(self, run_id: UUID, user_sub: str) -> bool:
         """True when the job exists and its chat session belongs to the user with this token ``sub``."""
         async with SessionLocal() as db:
-            found = (await db.execute(
-                select(AgentRun.id)
-                .join(ChatSession, ChatSession.id == AgentRun.session_id)
-                .join(User, User.id == ChatSession.user_id)
-                .where(AgentRun.id == run_id, User.external_auth_id == user_sub)
-            )).scalar_one_or_none()
+            found = (
+                await db.execute(
+                    select(AgentRun.id)
+                    .join(ChatSession, ChatSession.id == AgentRun.session_id)
+                    .join(User, User.id == ChatSession.user_id)
+                    .where(AgentRun.id == run_id, User.external_auth_id == user_sub)
+                )
+            ).scalar_one_or_none()
             return found is not None
 
     async def events_after(self, run_id: UUID, seq: int) -> list[dict]:
         """Journal events with ``seq`` greater than the given one, oldest first (for SSE replay)."""
         async with SessionLocal() as db:
-            rows = (await db.execute(
-                select(ContextLog)
-                .where(ContextLog.run_id == run_id, ContextLog.seq > seq)
-                .order_by(ContextLog.seq)
-            )).scalars().all()
-        return [{"seq": r.seq, "kind": r.kind, "step": r.step, "public_message": r.public_message}
-                for r in rows]
+            rows = (
+                (
+                    await db.execute(
+                        select(ContextLog)
+                        .where(ContextLog.run_id == run_id, ContextLog.seq > seq)
+                        .order_by(ContextLog.seq)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        return [
+            {"seq": r.seq, "kind": r.kind, "step": r.step, "public_message": r.public_message}
+            for r in rows
+        ]
 
     async def public_events(self, run_id: UUID) -> list[ContextLog]:
         async with SessionLocal() as db:
@@ -252,19 +301,20 @@ class AgentRepository:
             )
             return list(result.scalars())
 
-
     async def save_recommendations(self, run_id: UUID, recs: list[dict]) -> None:
         async with SessionLocal() as db:
             await db.execute(delete(Recommendation).where(Recommendation.run_id == run_id))
             for r in recs:
                 product_id = await self._upsert_product(db, r["product"])
-                db.add(Recommendation(
-                    run_id=run_id,
-                    product_id=product_id,
-                    rank=r["rank"],
-                    score=Decimal(str(r["score"])) if r.get("score") is not None else None,
-                    reason=r.get("reason"),
-                ))
+                db.add(
+                    Recommendation(
+                        run_id=run_id,
+                        product_id=product_id,
+                        rank=r["rank"],
+                        score=Decimal(str(r["score"])) if r.get("score") is not None else None,
+                        reason=r.get("reason"),
+                    )
+                )
             await db.commit()
 
     @staticmethod
@@ -284,9 +334,12 @@ class AgentRepository:
         stmt = stmt.on_conflict_do_update(
             index_elements=[Product.source, Product.external_id],
             set_={
-                "title": stmt.excluded.title, "price": stmt.excluded.price,
-                "url": stmt.excluded.url, "specs": stmt.excluded.specs,
-                "raw_data": stmt.excluded.raw_data, "scraped_at": stmt.excluded.scraped_at,
+                "title": stmt.excluded.title,
+                "price": stmt.excluded.price,
+                "url": stmt.excluded.url,
+                "specs": stmt.excluded.specs,
+                "raw_data": stmt.excluded.raw_data,
+                "scraped_at": stmt.excluded.scraped_at,
                 "updated_at": func.now(),
             },
         ).returning(Product.id)
@@ -307,19 +360,36 @@ class AgentRepository:
             job = await db.get(AgentRun, run_id)
             if job is None:
                 return None
-            rows = (await db.execute(
-                select(ContextLog).where(ContextLog.run_id == run_id).order_by(ContextLog.seq)
-            )).scalars().all()
+            rows = (
+                (
+                    await db.execute(
+                        select(ContextLog)
+                        .where(ContextLog.run_id == run_id)
+                        .order_by(ContextLog.seq)
+                    )
+                )
+                .scalars()
+                .all()
+            )
 
         query = next((r.summary for r in rows if r.kind == "user_message"), "")
         dossier = ContextDossier(
-            run_id=job.id, session_id=job.session_id, user_query=query,
+            run_id=job.id,
+            session_id=job.session_id,
+            user_query=query,
             state=RunState.from_dict(job.context_snapshot),
         )
         dossier.events = [
-            {"seq": r.seq, "kind": r.kind, "actor": r.actor, "step": r.step,
-             "replan_round": r.replan_round, "summary": r.summary,
-             "public_message": r.public_message, "data": r.data}
+            {
+                "seq": r.seq,
+                "kind": r.kind,
+                "actor": r.actor,
+                "step": r.step,
+                "replan_round": r.replan_round,
+                "summary": r.summary,
+                "public_message": r.public_message,
+                "data": r.data,
+            }
             for r in rows
         ]
         dossier.saved = len(dossier.events)

@@ -192,8 +192,7 @@ def test_sdk_tool_calls_are_preserved_with_multiple_calls_and_content():
             },
         ]
         sdk_calls = [
-            ChatCompletionMessageFunctionToolCall.model_validate(call)
-            for call in call_data
+            ChatCompletionMessageFunctionToolCall.model_validate(call) for call in call_data
         ]
 
         try:
@@ -236,8 +235,7 @@ def test_tool_call_conversation_round_trip_with_mocked_async_openai():
             },
         ]
         sdk_tool_calls = [
-            ChatCompletionMessageFunctionToolCall.model_validate(call)
-            for call in tool_call_data
+            ChatCompletionMessageFunctionToolCall.model_validate(call) for call in tool_call_data
         ]
         tool_definitions = [
             {
@@ -313,9 +311,7 @@ def test_tool_call_conversation_round_trip_with_mocked_async_openai():
             assert final_response.content == "Ankara'da hava açık."
             assert create.await_count == 2
 
-            first_payload, followup_payload = [
-                call.kwargs for call in create.await_args_list
-            ]
+            first_payload, followup_payload = [call.kwargs for call in create.await_args_list]
             assert first_payload["tools"] == tool_definitions
             assert first_payload["tool_choice"] == "auto"
             assert first_payload["response_format"] == {"type": "json_object"}
@@ -513,11 +509,13 @@ def test_real_sdk_response_maps_model_reasoning_tokens_and_cost():
             "object": "chat.completion",
             "created": 1,
             "model": "groq/openai/gpt-oss-120b",
-            "choices": [{
-                "index": 0,
-                "message": {"role": "assistant", "content": "ok"},
-                "finish_reason": "stop",
-            }],
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {"role": "assistant", "content": "ok"},
+                    "finish_reason": "stop",
+                }
+            ],
             "usage": {
                 "prompt_tokens": 30,
                 "completion_tokens": 12,
