@@ -6,7 +6,7 @@ from features.agent.internal.llm_client import LLMClient
 
 class DatasetGateway(Protocol):
     async def all(self) -> list[dict]: ...
-
+    async def get_many(self, ids: list[str]) -> list[dict]: ...
 
 class FakeDataset:
     _ROWS = [
@@ -54,12 +54,15 @@ class FakeDataset:
         },
     ]
 
-    # Listenin kopyasını döner
+    # Returns a copy of the list
     async def all(self) -> list[dict]:
         return list(self._ROWS)
 
+    async def get_many(self, ids: list[str]) -> list[dict]:
+        wanted = set(ids)
+        return [p for p in await self.all() if str(p["id"]) in wanted]
 
 @dataclass
-class ContextToolBox:
+class StepContext:
     llm: LLMClient
     dataset: DatasetGateway

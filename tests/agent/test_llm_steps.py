@@ -8,15 +8,24 @@ from pydantic import BaseModel
 from features.agent.dtos import SearchFilters
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
-from features.agent.internal.gateways import ContextToolBox, FakeDataset
+from features.agent.internal.gateways import FakeDataset, StepContext
 from features.agent.internal.llm_client import (
     LLMCallMetrics,
     LLMResult,
     LLMValidationError,
 )
-from features.agent.internal.prompts import PLAN_SYSTEM_PROMPT, RANK_SYSTEM_PROMPT
+from features.agent.internal.prompts import (
+    PLAN_SYSTEM_PROMPT,
+    RANK_SYSTEM_PROMPT,
+    REPLAN_SYSTEM_PROMPT,
+)
+from features.agent.internal.run_state import RunState
 from features.agent.steps.plan import PlanStep
 from features.agent.steps.rank import RankResponse, RankStep
+
+
+async def _no_progress(message: str) -> None:
+    pass
 
 
 class FakeLLMClient:
@@ -24,9 +33,10 @@ class FakeLLMClient:
         self.values = values
         self.requests = []
 
-    async def ask_json(self, model, system, user, schema):
+    async def ask_json(self, model, system, user, schema, temperature=None):
         self.requests.append(
-            {"model": model, "system": system, "user": user, "schema": schema}
+            {"model": model, "system": system, "user": user, "schema": schema,
+             "temperature": temperature}
         )
         value = self.values[schema]
         return LLMResult(
@@ -44,32 +54,71 @@ def test_plan_step_calls_generic_client_and_preserves_output_shape():
         max_price=50000,
     )
     llm = FakeLLMClient({SearchFilters: filters})
-    context = ContextToolBox(llm=llm, dataset=FakeDataset())
+    context = StepContext(llm=llm, dataset=FakeDataset())
     dossier = ContextDossier(uuid4(), uuid4(), "Oyun laptopu arıyorum")
 
-    result = asyncio.run(PlanStep().run(dossier, context))
+    result = asyncio.run(PlanStep().run(dossier, context, _no_progress))
 
     request = llm.requests[0]
     assert request["model"] == "albot-cheap"
     assert request["system"] == PLAN_SYSTEM_PROMPT
     assert request["user"] == dossier.user_query
     assert request["schema"] is SearchFilters
-    assert result.data == {"filters": filters.model_dump(mode="json")}
+    assert result.data == {"filters": filters.model_dump(mode="json"), "replan": False}
+    assert dossier.state.filters == filters.model_dump(mode="json")
+    assert result.llm_calls == [LLMCallMetrics("albot-cheap", 12, 6, 34, None)]
+
+
+def test_replan_goes_through_ask_json_with_previous_filters():
+    loose = SearchFilters(
+        use_case="gaming",
+        explanation="RAM gereksinimini 16 GB'a indirdim.",
+        requirements={"min_ram_gb": 16, "gpu": "dedicated"},
+        max_price=50000,
+    )
+    llm = FakeLLMClient({SearchFilters: loose})
+    dossier = ContextDossier(uuid4(), uuid4(), "Oyun laptopu")
+    strict = {"requirements": {"min_ram_gb": 32, "gpu": "dedicated"}, "max_price": 50000}
+    dossier.state = RunState(round=2, filters=strict,
+                             product_ids=["1", "2", "3"], valid_ids=["1"])
+
+    result = asyncio.run(
+        PlanStep().run(dossier, StepContext(llm=llm, dataset=FakeDataset()), _no_progress)
+    )
+
+    [request] = llm.requests
+    assert request["model"] == "albot-cheap"
+    assert request["system"] == REPLAN_SYSTEM_PROMPT
+    assert request["schema"] is SearchFilters
+    assert json.loads(request["user"]) == {
+        "user_request": "Oyun laptopu",
+        "previous_filters": strict,
+        "result": {"passed": 1, "total": 3},
+    }
+    assert result.data["replan"] is True
+    assert dossier.state.filters["requirements"]["min_ram_gb"] == 16
     assert result.llm_calls == [LLMCallMetrics("albot-cheap", 12, 6, 34, None)]
 
 
 def _rank_dossier(products):
     dossier = ContextDossier(uuid4(), uuid4(), "Gaming laptop")
-    dossier.add(
-        "step_finished",
-        "orchestrator",
-        Step.PLAN,
-        data={"filters": {"requirements": {"min_ram_gb": 16}}},
-    )
-    dossier.add(
-        "step_finished", "orchestrator", Step.VALIDATE, data={"products": products}
+    dossier.state = RunState(
+        current_step=Step.RANK,
+        filters={"requirements": {"min_ram_gb": 16}},
+        valid_ids=[str(p["id"]) for p in products],
     )
     return dossier
+
+
+class ListDataset:
+    def __init__(self, products):
+        self.products = products
+
+    async def all(self):
+        return list(self.products)
+
+    async def get_many(self, ids):
+        return [p for p in self.products if str(p["id"]) in set(ids)]
 
 
 def test_rank_step_uses_typed_response_and_preserves_recommendation_shape():
@@ -84,8 +133,9 @@ def test_rank_step_uses_typed_response_and_preserves_recommendation_shape():
         ]
     )
     llm = FakeLLMClient({RankResponse: response})
+    dossier = _rank_dossier(products)
     result = asyncio.run(
-        RankStep().run(_rank_dossier(products), ContextToolBox(llm, FakeDataset()))
+        RankStep().run(dossier, StepContext(llm, ListDataset(products)), _no_progress)
     )
 
     request = llm.requests[0]
@@ -96,16 +146,10 @@ def test_rank_step_uses_typed_response_and_preserves_recommendation_shape():
     assert payload["user_request"] == "Gaming laptop"
     assert payload["requirements"] == {"min_ram_gb": 16}
     assert payload["candidates"] == products
-    assert result.data == {
-        "recommendations": [
-            {
-                "rank": 1,
-                "product": products[0],
-                "score": 92.0,
-                "reason": "Daha uygun özellikler.",
-            }
-        ]
-    }
+    assert result.data == {"count": 1}
+    assert dossier.state.recommendations == [
+        {"rank": 1, "product_id": "p1", "score": 92.0, "reason": "Daha uygun özellikler."}
+    ]
     assert result.llm_calls == [LLMCallMetrics("albot-strong", 12, 6, 34, None)]
 
 
@@ -117,19 +161,21 @@ def test_rank_validation_failure_keeps_fallback_and_call_telemetry():
     calls = [LLMCallMetrics("albot-strong", 20, 10, 45, None)]
 
     class FailingLLMClient:
-        async def ask_json(self, model, system, user, schema):
+        async def ask_json(self, model, system, user, schema, temperature=None):
             assert schema is RankResponse
             raise LLMValidationError("invalid rank response", calls)
 
+    dossier = _rank_dossier(products)
     result = asyncio.run(
         RankStep().run(
-            _rank_dossier(products),
-            ContextToolBox(FailingLLMClient(), FakeDataset()),
+            dossier,
+            StepContext(FailingLLMClient(), ListDataset(products)),
+            _no_progress,
         )
     )
 
-    recs = result.data["recommendations"]
-    assert [rec["product"]["id"] for rec in recs] == ["p2", "p1"]
+    recs = dossier.state.recommendations
+    assert [rec["product_id"] for rec in recs] == ["p2", "p1"]
     assert result.llm_calls == calls
     assert "fallback used" in result.summary
 

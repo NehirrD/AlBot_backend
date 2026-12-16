@@ -9,15 +9,23 @@ from features.agent.models import ContextLog
 
 
 class FakeSession:
+    """Records the rows and statements of one save_checkpoint transaction."""
+
     def __init__(self):
         self.rows = []
-        self.commits = 0
+        self.statements = []
+        self.transactions = 0
 
     def add(self, row):
         self.rows.append(row)
 
-    async def commit(self):
-        self.commits += 1
+    async def execute(self, statement):
+        self.statements.append(statement)
+
+    @asynccontextmanager
+    async def begin(self):
+        yield
+        self.transactions += 1
 
 
 def make_dossier(events):
@@ -32,8 +40,8 @@ def make_dossier(events):
     return dossier
 
 
-def run_flush(monkeypatch, dossier):
-    session = FakeSession()
+def run_checkpoint(monkeypatch, dossier, session=None):
+    session = session or FakeSession()
 
     @asynccontextmanager
     async def session_context():
@@ -42,11 +50,11 @@ def run_flush(monkeypatch, dossier):
     monkeypatch.setattr(
         "features.agent.internal.repository.SessionLocal", session_context
     )
-    asyncio.run(AgentRepository().flush_events(dossier))
+    asyncio.run(AgentRepository().save_checkpoint(dossier))
     return session
 
 
-def test_flush_maps_llm_call_data_to_context_log_fields(monkeypatch):
+def test_checkpoint_maps_llm_call_data_to_context_log_fields(monkeypatch):
     dossier = make_dossier([
         {
             "kind": "llm_call",
@@ -60,7 +68,7 @@ def test_flush_maps_llm_call_data_to_context_log_fields(monkeypatch):
         }
     ])
 
-    session = run_flush(monkeypatch, dossier)
+    session = run_checkpoint(monkeypatch, dossier)
 
     assert len(session.rows) == 1
     row = session.rows[0]
@@ -98,7 +106,7 @@ def test_retry_events_become_separate_context_log_rows(monkeypatch):
         },
     ])
 
-    session = run_flush(monkeypatch, dossier)
+    session = run_checkpoint(monkeypatch, dossier)
 
     assert len(session.rows) == 2
     assert [row.seq for row in session.rows] == [1, 2]
@@ -119,7 +127,7 @@ def test_missing_llm_usage_stays_none_and_cost_is_converted_to_decimal(monkeypat
         }
     ])
 
-    session = run_flush(monkeypatch, dossier)
+    session = run_checkpoint(monkeypatch, dossier)
 
     row = session.rows[0]
     assert row.prompt_tokens is None
@@ -131,7 +139,7 @@ def test_non_llm_events_keep_existing_persistence_behavior(monkeypatch):
     event_data = {"filters": {"max_price": 50000}}
     dossier = make_dossier([{"kind": "step_finished", "data": event_data}])
 
-    session = run_flush(monkeypatch, dossier)
+    session = run_checkpoint(monkeypatch, dossier)
 
     row = session.rows[0]
     assert row.kind == "step_finished"
@@ -143,7 +151,7 @@ def test_non_llm_events_keep_existing_persistence_behavior(monkeypatch):
     assert row.cost_usd is None
 
 
-def test_flush_events_does_not_insert_saved_events_twice(monkeypatch):
+def test_checkpoint_does_not_insert_saved_events_twice(monkeypatch):
     dossier = make_dossier([
         {
             "kind": "llm_call",
@@ -158,21 +166,28 @@ def test_flush_events_does_not_insert_saved_events_twice(monkeypatch):
     ])
     session = FakeSession()
 
-    @asynccontextmanager
-    async def session_context():
-        yield session
-
-    monkeypatch.setattr(
-        "features.agent.internal.repository.SessionLocal", session_context
-    )
-    repository = AgentRepository()
-
-    async def flush_twice():
-        await repository.flush_events(dossier)
-        await repository.flush_events(dossier)
-
-    asyncio.run(flush_twice())
+    run_checkpoint(monkeypatch, dossier, session)
+    run_checkpoint(monkeypatch, dossier, session)
 
     assert len(session.rows) == 1
-    assert session.commits == 1
+    assert session.transactions == 2  # each checkpoint still updates the run row
     assert dossier.saved == len(dossier.events) == 1
+
+
+def test_llm_call_rows_and_run_row_share_one_transaction(monkeypatch):
+    dossier = make_dossier([
+        {"kind": "step_started", "actor": "orchestrator"},
+        {
+            "kind": "llm_call",
+            "data": {"model": "albot-cheap", "duration_ms": 5, "cost_usd": 0.002},
+        },
+        {"kind": "step_finished", "actor": "orchestrator"},
+    ])
+    dossier.state.cost_usd = 0.002
+
+    session = run_checkpoint(monkeypatch, dossier)
+
+    assert session.transactions == 1
+    assert [row.kind for row in session.rows] == ["step_started", "llm_call", "step_finished"]
+    [statement] = session.statements  # the agent_runs UPDATE, in the same transaction
+    assert statement.compile().params["cost_usd"] == Decimal("0.002")

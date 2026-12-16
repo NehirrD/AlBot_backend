@@ -14,8 +14,8 @@ How to add a new step
        class MyStep(BaseStep):
            name = Step.MY_STEP
 
-           async def run(self, context_dossier, context_tool_box):
-               earlier = context_dossier.get(Step.PLAN)   # read earlier results
+           async def run(self, context_dossier, ctx, progress):
+               filters = context_dossier.state.filters   # read earlier results from the snapshot
                ...
                return StepResult(data={...}, summary="...", public_message="...")
 
@@ -23,7 +23,7 @@ How to add a new step
 
 Rules
 -----
-- Reach the outside world only through ``context_tool_box`` (never import an
+- Reach the outside world only through ``ctx`` (never import an
   adapter directly), so tests can plug in fakes.
 - A step may run twice (after a crash the job resumes from the unfinished step),
   so it must be safe to repeat.
@@ -32,12 +32,13 @@ Rules
 """
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-
+from collections.abc import Awaitable, Callable
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
-from features.agent.internal.gateways import ContextToolBox
+from features.agent.internal.gateways import StepContext
 from features.agent.internal.llm_client import LLMCallMetrics
 
+ProgressEmitter = Callable[[str], Awaitable[None]]
 
 @dataclass
 class StepResult:
@@ -47,6 +48,7 @@ class StepResult:
     summary: str = ""  # short internal note for logs and admins
     public_message: str | None = None  # progress text shown to the user (None = nothing)
     next: Step | None = None  # None = follow DEFAULT_NEXT in internal/fsm.py
+    # one entry per LLM request; the orchestrator writes each as an llm_call journal row
     llm_calls: list[LLMCallMetrics] = field(default_factory=list)
 
 
@@ -56,4 +58,4 @@ class BaseStep(ABC):
     name: Step
 
     @abstractmethod
-    async def run(self, context_dossier: ContextDossier, context_tool_box: ContextToolBox) -> StepResult: ...
+    async def run(self, context_dossier: ContextDossier, ctx: StepContext, progress: ProgressEmitter) -> StepResult: ...

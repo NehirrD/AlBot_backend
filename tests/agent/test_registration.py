@@ -37,7 +37,7 @@ def test_builds_facade_without_network():
     assert isinstance(facade.egress, EgressPipeline)
     assert [type(g) for g in facade.egress.guards] == [PiiMaskingGuard, BannedWordsGuard]
     assert list(facade.orchestrator.steps) == [Step.PLAN, Step.COLLECT, Step.VALIDATE, Step.RANK]
-    assert isinstance(facade.orchestrator.context_tool_box.llm, LLMClient)
+    assert isinstance(facade.orchestrator.ctx.llm, LLMClient)
 
 
 def test_get_agent_facade_is_cached():

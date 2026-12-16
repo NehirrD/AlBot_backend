@@ -36,16 +36,16 @@ Albot is a Turkish-speaking shopping advisor. The user describes a need. The age
 | **Tool** | A capability the LLM can choose and call, e.g. `web_search`. |
 | **Guard** | One check in the ingress or egress pipeline, e.g. max length or PII masking. |
 | **Category profile** | Everything category-specific: filter schema, spec schema, prompt text, code rules. |
-| **ctx** | The object passed to every step. Today `ContextToolBox`; suggested new name `StepContext`. |
+| **ctx** | The object passed to every step. Class `StepContext`: it carries what a step needs to do its work (the LLM client, the data source). |
 
 ### Why "run" and not "search job"
 
-The record was called `SearchJob` / `search_jobs`. It is being renamed to `AgentRun` / `agent_runs`, with `RunStatus` and `run_id`.
+The record used to be called `SearchJob` / `search_jobs`. It is now `AgentRun` / `agent_runs`, with `RunStatus` and `run_id`.
 
 - "Search" already means something else here: SearXNG searches the web and Crawl4AI crawls search results. Three different "searches" caused confusion.
 - Agent frameworks and LLM APIs call one execution of an agent a "run". Using the same word makes docs and tutorials easier to map to our code.
 
-**Status:** the rename is in progress (teammate task). The code still says `SearchJob`, `search_jobs`, `JobStatus`, `job_id` and `/agent/jobs/...`. This document and `api-contract.md` already use the new names.
+**Status:** done. The code uses `AgentRun`, `agent_runs`, `RunStatus`, `run_id` and `/agent/runs/...` (migration `b7d3f19c4a28`).
 
 ## 3. Processes
 
@@ -78,13 +78,13 @@ RabbitMQ may deliver the same message twice (worker crash, network drop, requeue
 
    ```sql
    UPDATE agent_runs
-   SET status = 'running', lease_until = now() + interval '2 minutes', claimed_by = :worker_id
+   SET status = 'running', lease_until = now() + interval '5 minutes', claimed_by = :worker_id
    WHERE id = :run_id
      AND (status = 'queued' OR (status = 'running' AND lease_until < now()))
    RETURNING id;
    ```
 
-   If no row comes back, another worker owns the run (or it is finished). The worker acks the message and does nothing. The worker renews the lease after each step. (`lease_until` and `claimed_by` are new columns; they do not exist yet.)
+   If no row comes back, another worker owns the run (or it is finished). The worker acks the message and does nothing. The worker renews the lease after each step.
 
 2. **Steps are safe to run twice.** A step may crash halfway and run again. Running it again must not create duplicates or wrong totals.
 
@@ -115,16 +115,14 @@ Rules (planned):
 
 - **Resume reads the snapshot**, not the whole log. A worker that takes over a run loads `RunState` from `context_snapshot` and continues at `current_step`.
 - **One checkpoint = one transaction.** After a step, the new journal rows and the updated `agent_runs` row (snapshot, `current_step`, counters, lease) are written in a single database transaction. There is never a state where the log says "step finished" but the snapshot does not, or the reverse.
-- The **`agent_steps` table will be removed.** Its content (input, output, model, tokens, latency, error) is covered by `context_log` rows with `kind="llm_call"` and `kind="error"`.
+- The **`agent_steps` table was removed.** Its content (input, output, model, tokens, latency, error) is covered by `context_log` rows with `kind="llm_call"` and `kind="error"`.
 
 **Today (implemented):**
 
-- `ContextDossier` keeps an in-memory list of events. Steps read earlier results with `dossier.get(Step.X)`, which searches the event list.
-- `AgentRepository.flush_events()` and `update_job()` write in **two separate transactions**.
-- Resume (`POST /agent/jobs/{id}/resume`) **replays the whole log** (`load_dossier()` + `resume_step()`).
-- `context_snapshot` exists as a column but is **always `{}`**.
-- `agent_steps` exists as a table and `AdminAgentStepResponse` still describes it, but nothing writes to it.
-- No `llm_call` rows are written yet.
+- `ContextDossier` holds the in-memory journal events and the `RunState` snapshot (`internal/run_state.py`). Steps read and write `dossier.state`.
+- `AgentRepository.save_checkpoint()` writes the new journal rows and the `agent_runs` row (snapshot, `current_step`, counters) in **one transaction**.
+- Resume loads `RunState` from `context_snapshot` (`load_dossier()`) and continues at `state.current_step`.
+- **`llm_call` rows:** a step returns its LLM call metrics in `StepResult.llm_calls`. The orchestrator turns each one into a `kind="llm_call"` journal row (actor `llm_cheap` / `llm_strong`, `data` = the metrics) and adds its cost to `state.cost_usd` (a missing cost counts as 0). The rows are saved by the step's checkpoint, in the same transaction as `step_finished` and the snapshot; `save_checkpoint` copies model, tokens, latency and cost into the `context_log` telemetry columns. A failed step's calls are journaled too, before its `error` row. They have no `public_message`, so they are never published to Redis.
 
 ## 5. Agent boundary: single entry, single exit
 
@@ -157,7 +155,7 @@ Because the checked version is what gets stored, a user who reconnects 10 minute
 - `pipelines/base.py` defines `Guard`, `GuardPayload`, `GuardResult` and `Pipeline`. `Guard.check(payload)` is **async** and returns `GuardResult.ok(...)` or `GuardResult.block(reason)`. `Pipeline.run()` runs the guards in list order and stops at the first block.
 - Three guards exist: `MaxLengthGuard` (`pipelines/guards/max_length.py`, ingress, 2000 characters), and two **placeholder** egress guards, in this order: `PiiMaskingGuard` (`pipelines/guards/pii_masking.py`, regex masking of e-mail addresses and Turkish phone numbers; not a complete PII filter) and `BannedWordsGuard` (`pipelines/guards/banned_words.py`, masks a tiny hard-coded word list).
 - The guard lists `INGRESS_GUARDS` and `EGRESS_GUARDS` are in `registration.py`.
-- **Ingress is wired:** `AgentFacade.run_demo()` runs the `IngressPipeline` before the job is created. A block raises `core.exceptions.ValidationError`, which `main.py` maps to `422`. `AgentFacade.start_run()` (`POST /agent/runs`) runs it before the run is stored and published.
+- **Ingress is wired:** `AgentFacade.run_demo()` runs the `IngressPipeline` before the run is created. A block raises `core.exceptions.ValidationError`, which `main.py` maps to `422`. `AgentFacade.start_run()` (`POST /agent/runs`) runs it before the run is stored and published.
 - **Egress is wired:** the orchestrator's `RunOutput` (`internal/run_output.py`) runs it on every `public_message` before the journal rows are written, and on every recommendation `reason` before the recommendations are saved. A blocked progress message is stored as `None` (not shown); a blocked reason is stored as `None`. See section 10, "Live progress".
 
 ## 6. Layers
@@ -177,25 +175,28 @@ flowchart LR
 | Layer | Job | Knows about | Location |
 |---|---|---|---|
 | **Step** | One stage of the run. Owns its prompt. Reads and writes `RunState`. | `ctx`, category profile | `features/agent/steps/` |
-| **LLMClient** | Generic LLM access: `ask_json(...)`, `ask_text(...)`, model alias, JSON validation retry. No prompts or database access. | LLM adapter | `features/agent/internal/` |
+| **LLMClient** | Generic LLM access: `ask_json(...)`, `ask_text(...)`, model alias, JSON schema validation with one retry, per-call metrics. No prompts, no database access (the orchestrator writes the `llm_call` rows). | LLM adapter | `features/agent/internal/llm_client.py` |
 | **Tool** | A capability the LLM chooses and calls. Has a `name`, an LLM-facing `description` and an `args` schema. Composes adapters. | Adapters | `features/agent/tools/` |
 | **Adapter** | Technical client for one external service. No prompts, no business logic. Swapping a provider changes one adapter. | HTTP / SDK | `src/adapters/` |
 
 Tools: `web_search` first. Later `search_reviews`, `youtube_transcript`.
 
-### Previous design (historical)
+### LLMClient (replaces the old gateway)
 
-The previous step-specific **gateway** put prompt operations inside the LLM layer: `LLMGateway.plan()` and `LLMGateway.rank()` (class `RealLLM` in `features/agent/internal/gateways.py`). It has been replaced by:
+The old step-specific **gateway** (`LLMGateway.plan()` / `replan()` / `rank()`, class `RealLLM`) put prompt operations inside the LLM layer, so every new step needed a new gateway method. It was removed. Steps now own their LLM calls:
 
-- a generic `LLMClient` with `ask_json` / `ask_text`,
-- prompts that live in the step files,
-- category-specific prompt parts that live in category profiles.
+- `ask_json(model, system, user, schema)` sends the request with `response_format={"type": "json_object"}`, validates the answer against the pydantic `schema` and, if validation fails, retries once with the validation error in the prompt. It returns `LLMResult(value, calls)`, where `calls` is a list of `LLMCallMetrics` (one per request, retries included).
+- `ask_text(model, system, user)` returns plain text the same way.
+- PLAN (`PLAN_SYSTEM_PROMPT`, schema `SearchFilters`), its re-plan path (`REPLAN_SYSTEM_PROMPT`, same schema) and RANK (`RANK_SYSTEM_PROMPT`, schema `RankResponse`) call `ask_json` and return the metrics in `StepResult.llm_calls` (section 4).
+- `instructor` is no longer a dependency: pydantic validation plus one retry inside `LLMClient` covers what it was used for.
+
+Still planned: prompts move from `internal/prompts.py` into the step files, and category-specific prompt parts into category profiles.
 
 ### ctx
 
-`ctx` is the object every step receives. It gives the step the LLM client, the tool box and the repository it may use. Today it is `ContextToolBox` (defined in `internal/gateways.py`) with two fields: `llm` (`LLMClient`) and `dataset` (`FakeDataset`, six hard-coded laptops).
+`ctx` is the object every step receives. It is an instance of `StepContext` (defined in `internal/gateways.py`) and carries everything a step needs to do its work, the way `HttpContext` carries everything the code needs to handle one request. Today it has two fields: `llm` (`LLMClient`) and `dataset` (`FakeDataset`, six hard-coded laptops). The name `StepContext` was chosen because the object holds services, not tools: tools are what the LLM calls.
 
-The tool side already exists separately: `internal/tool_box.py` has `ToolBox`, which looks up a tool by name, validates the LLM's arguments against the tool's `Args` model, and runs it with a timeout (default 20 s). It raises `UnknownToolError`, `InvalidToolArgsError` or `ToolTimeoutError`. `build_tool_box()` in `registration.py` creates it, but it is **not in `ctx` yet** and no step calls a tool. Tools reach adapters only through `ToolContext` (today one field: `searxng`).
+The tool side exists separately: `internal/tool_box.py` has `ToolBox`, which looks up a tool by name, validates the LLM's arguments against the tool's `Args` model, and runs it with a timeout (default 20 s). It raises `UnknownToolError`, `InvalidToolArgsError` or `ToolTimeoutError`. `build_tool_box()` in `registration.py` creates it, but it is **not in `ctx` yet** and no step calls a tool. Tools reach adapters only through `ToolContext` (today one field: `searxng`).
 
 ## 7. LLM
 
@@ -208,7 +209,7 @@ The tool side already exists separately: `internal/tool_box.py` has `ToolBox`, w
 - `albot-strong` uses Groq GPT-OSS 120B, with Cerebras GPT-OSS 120B and DeepSeek Flash as fallbacks.
 - LiteLLM reads provider API keys from environment variables. The router uses `num_retries: 0`, `allowed_fails: 0` and a 60-second cooldown.
 
-**Current state:** the active config has `albot-cheap` and `albot-strong`; `albot-default` and NVIDIA are no longer used by the current configuration. PLAN and RANK steps select their alias through `LLMClient`; `LITELLM_MODEL` remains the adapter's default. `adapters/llm/llm_adapter.py` is an OpenAI-compatible client to the proxy.
+**Current state:** the active config has `albot-cheap` and `albot-strong`; `albot-default` and NVIDIA are no longer used by the current configuration. Each step picks the alias it passes to `LLMClient` (PLAN `albot-cheap`, RANK `albot-strong`); `LITELLM_MODEL` remains the adapter's default. `adapters/llm/llm_adapter.py` is an OpenAI-compatible client to the proxy.
 
 **Historical note:** earlier versions used one alias, `albot-default`, pointing to an NVIDIA NIM model. This describes the previous setup, not the current configuration.
 
@@ -229,20 +230,20 @@ src/features/agent/
 ├── tools/       base.py web_search.py
 ├── categories/  base.py laptop.py (furniture.py, clothing.py later)
 ├── pipelines/   base.py ingress.py egress.py guards/{max_length.py, pii_masking.py, banned_words.py}
-└── internal/    orchestrator.py fsm.py context_dossier.py repository.py tool_box.py policy.py run_output.py progress.py progress_bus.py (gateways.py, prompts.py: legacy, to be removed)
+└── internal/    orchestrator.py fsm.py context_dossier.py repository.py tool_box.py policy.py run_output.py progress.py progress_bus.py llm_client.py (gateways.py, prompts.py: legacy, to be removed)
 src/adapters/    llm/ (LiteLLM client)  searxng/  crawl4ai/
 src/workers/     agent_worker.py (planned)
 ```
 
 ### Today
 
-The target tree above **exists in code** (except `src/workers/` and `steps/research.py`). What each part does today:
+The target tree above **exists in code** (except `steps/research.py`). What each part does today:
 
 | Path | State |
 |---|---|
 | `registration.py` | Real. Composition root. Holds the explicit lists `STEPS`, `TOOLS`, `CATEGORIES`, `INGRESS_GUARDS`, `EGRESS_GUARDS`. |
 | `facade.py` | Real. `AgentFacade` is the only thing `router.py` calls. `start_run()` raises `NotImplementedError` until the queue exists; `run_demo()` is the working path. |
-| `router.py` | Real and thin. Gets the facade through `Depends(get_agent_facade)`. Still under `/agent/...` with `job_id`. |
+| `router.py` | Real and thin. Gets the facade through `Depends(get_agent_facade)`. Under `/agent/...` with `run_id`. |
 | `steps/` | Real. `base.py` holds `BaseStep` and `StepResult`; `plan.py`, `collect.py`, `validate.py`, `rank.py`. No `research.py`. |
 | `tools/` | Real. `base.py` holds `BaseTool`, `ToolContext`, `ToolResult`; `web_search.py` holds `WebSearchTool`. Not called by any step yet. |
 | `categories/` | Real, **not wired**. `base.py` holds `CategoryProfile`, `Verdict`, `BaseRequirements`, `BaseSpecs`, `price_within_budget`; `laptop.py` holds `LaptopProfile`. Steps do not read categories yet. |
@@ -250,12 +251,12 @@ The target tree above **exists in code** (except `src/workers/` and `steps/resea
 | `internal/orchestrator.py`, `fsm.py`, `context_dossier.py`, `repository.py`, `session_setup.py` | Real. The engine. |
 | `internal/run_output.py`, `progress.py`, `progress_bus.py` | Real. Live progress: egress + publish, replay/live merge, Redis pub/sub (section 10). |
 | `internal/tool_box.py` | Real. Not in `ctx` yet (section 6). |
-| `internal/policy.py` | **Placeholder.** Only a docstring; budget and retry limits are not implemented. |
-| `internal/llm_client.py` | Real. Generic LLM requests, JSON validation/retry, and per-call telemetry. |
-| `internal/gateways.py`, `internal/prompts.py` | Real. `ContextToolBox`, `DatasetGateway`, `FakeDataset`, and Agent prompt constants used by PLAN and RANK. |
+| `internal/policy.py` | Real. `RunPolicy`: re-plan limit (2), tool-call limit (8), cost cap. The orchestrator applies it on VALIDATE -> PLAN. |
+| `internal/llm_client.py` | Real. `LLMClient`: generic `ask_json` / `ask_text`, JSON schema validation with one retry, per-call metrics (section 6). |
+| `internal/gateways.py`, `internal/prompts.py` | **Legacy.** `StepContext`, `DatasetGateway`, `FakeDataset` and the laptop prompts. Prompts move into steps and category profiles later. |
 | `src/adapters/searxng/searxng_adapter.py` | Real. `SearxngAdapter.search(query, limit)` returns `SearchHit` models and raises `SearxngError`. |
 | `src/adapters/crawl4ai/` | Empty package. |
-| `src/workers/` | Does not exist. |
+| `src/workers/agent_worker.py` | Real. FastStream consumer for `agent_runs` and the dead-letter queue. |
 
 The old flat files, `core/agent/base.py`, the empty `llm.py` and `features/search/clients/` are gone. `features/search/` now holds only `dtos.py` and `models.py`.
 
@@ -274,8 +275,8 @@ Each base file also explains this in its docstring.
 **A step** (`steps/base.py`)
 
 1. Add a member to `Step` in `internal/fsm.py` and its allowed transitions to `TRANSITIONS` (and `DEFAULT_NEXT` if it has a default next step).
-2. Create `steps/<name>.py` with a class that subclasses `BaseStep`, sets `name = Step.<NAME>` and implements `async def run(self, context_dossier, context_tool_box) -> StepResult`.
-3. Reach the outside world only through `context_tool_box`. Keep `data` small and make the step safe to run twice.
+2. Create `steps/<name>.py` with a class that subclasses `BaseStep`, sets `name = Step.<NAME>` and implements `async def run(self, context_dossier, ctx) -> StepResult`.
+3. Reach the outside world only through `ctx`. Keep `data` small and make the step safe to run twice.
 4. Add the class to `STEPS` in `registration.py` and add a test under `tests/agent/`.
 
 **A tool** (`tools/base.py`)
@@ -333,13 +334,13 @@ Example of logic that belongs in a profile and nowhere else: the furniture profi
 ```
 Client  --POST /agent/run-demo {query}-->  FastAPI (JWT checked)
         AgentFacade.run_demo: IngressPipeline (block -> 422)
-        ensure demo chat session, create search_jobs row
+        ensure demo chat session, create agent_runs row
         Orchestrator runs PLAN -> COLLECT (FakeDataset) -> VALIDATE -> RANK  (inside the request)
         recommendations saved
-Client  <--200 {job_id, final_step, recommendations, events}--
+Client  <--200 {run_id, final_step, recommendations, events}--
 ```
 
-The client waits for the whole run. If the request times out, the run is lost unless someone calls `/agent/jobs/{id}/resume`.
+The client waits for the whole run. If the request times out, the run is lost unless someone calls `/agent/runs/{id}/resume`.
 
 ### Live progress (implemented)
 
@@ -364,7 +365,7 @@ API  GET /agent/runs/{run_id}/events  (SSE, Bearer auth, owner only else 404)
 - If the run had already finished when the client connected, the stream sends the replay and closes without waiting for Redis.
 - Event types and wire format: `api-contract.md`, section 5.
 
-**Known gaps:** a failed run that is resumed by hand (`POST /agent/jobs/{id}/resume`) keeps its old `run_failed` row, so a new SSE connection closes at that row. Progress comes per step (the orchestrator saves after each step), not within a step.
+**Known gaps:** a failed run that is resumed by hand (`POST /agent/runs/{id}/resume`) keeps its old `run_failed` row, so a new SSE connection closes at that row. Progress comes per step (the orchestrator saves after each step), not within a step.
 
 ### Target (planned)
 
@@ -431,10 +432,10 @@ For each step the orchestrator: writes `step_started`, runs the step, writes `st
 | Part | Status |
 |---|---|
 | PLAN, COLLECT, VALIDATE, RANK and the linear path | Implemented (COLLECT uses fake data) |
-| `VALIDATE -> PLAN` transition allowed in the table | Implemented, but no step returns it |
-| Re-plan limit (2 rounds) | Planned |
-| `RESEARCH` step, `Step.RESEARCH`, tool-call limit (8) | Planned (`Step.RESEARCH` is not in the enum; `steps/research.py` does not exist; `ToolBox` and `web_search` are ready for it) |
-| Budget cap and jump to RANK | Planned (`internal/policy.py` is a placeholder with only a docstring) |
+| `VALIDATE -> PLAN` re-planning | Implemented. `ValidateStep` asks for it when fewer than 2 products pass; `PlanStep` then calls `ctx.llm.ask_json` with `REPLAN_SYSTEM_PROMPT` to loosen the requirements (the budget is never changed) |
+| Re-plan limit (2 rounds) | Implemented in the orchestrator (`RunPolicy`) |
+| `RESEARCH` step, `Step.RESEARCH`, tool-call limit (8) | Planned (the limit exists in `RunPolicy.tool_call_blocked`; `Step.RESEARCH` is not in the enum; `steps/research.py` does not exist) |
+| Budget cap and jump to RANK | Implemented for the re-plan loop. The orchestrator adds each LLM call's cost to `state.cost_usd` (a missing cost counts as 0) |
 
 ## 12. What the LLM sees
 
@@ -454,7 +455,7 @@ The LLM has no memory. It only sees what we send. Too much input lowers quality.
 - Roles come from the token, not from a local table.
 - Two roles: `user` (search and chat) and `admin` (everything, including `/admin`).
 - Authorization is always enforced in the backend, regardless of what the admin panel hides.
-- **Ownership:** a user may only read their own runs and sessions. For someone else's resource the API returns `404`, not `403`, so ids cannot be probed. **Today the `/agent/jobs/...` endpoints do not check ownership.**
+- **Ownership:** a user may only read their own runs and sessions. For someone else's resource the API returns `404`, not `403`, so ids cannot be probed. **All `/agent/runs/...` endpoints check ownership** (`AgentFacade._get_owned_run`, `AgentRepository.run_belongs_to`). The ownership check runs before the status check, so a stranger cannot learn whether a run is completed.
 - `admin` endpoints support pagination, sorting and filtering for Refine and return the total in `X-Total-Count`. Admin actions go to `admin_audit_log`.
 
 ## 14. Layering rules
@@ -488,9 +489,9 @@ Services raise framework-independent errors from `core/exceptions.py`. `main.py`
 |---|---|---|
 | `UnauthorizedError` | 401 | `auth` (token missing or invalid) |
 | `ForbiddenError` | 403 | `auth` (role insufficient) |
-| `NotFoundError` | 404 | `AgentFacade.get_job`, `resume_job`, `get_job_result` |
-| `ConflictError` | 409 | `AgentFacade.resume_job` on a completed job |
-| `ValidationError` | 422 | `AgentFacade.run_demo` when the ingress pipeline blocks |
+| `NotFoundError` | 404 | `AgentFacade.get_run`, `get_run_events`, `get_run_result`, `resume_run` (run missing or not yours), `open_run_events` |
+| `ConflictError` | 409 | `AgentFacade.resume_run` on a completed run |
+| `ValidationError` | 422 | `AgentFacade.run_demo` and `start_run` when the ingress pipeline blocks |
 
 `core.exceptions.ValidationError` is not the same class as `pydantic.ValidationError`. Every response body is `{"detail": "<message>"}`. The router never raises `HTTPException` itself.
 
@@ -511,9 +512,9 @@ The tool layer has its own errors (`ToolError` and subclasses in `internal/tool_
 
 ## 17. Implementation order (suggested)
 
-1. Rename `SearchJob` → `AgentRun` (in progress).
-2. Generic `LLMClient` (`ask_json`/`ask_text`), prompts into steps, remove `gateways.py`/`prompts.py`. LiteLLM aliases `albot-cheap`/`albot-strong`.
-3. `RunState` snapshot, one-transaction checkpoint, resume from snapshot, drop `agent_steps`.
+1. Rename `SearchJob` → `AgentRun`. **Done.**
+2. Generic `LLMClient` (`ask_json`/`ask_text`), prompts into steps, remove `gateways.py`/`prompts.py`. LiteLLM aliases `albot-cheap`/`albot-strong`. **`LLMClient` done; prompts still in `prompts.py`.**
+3. `RunState` snapshot, one-transaction checkpoint, resume from snapshot.
 4. Module layout (`internal/`, `registration.py`, `facade.py`). **Done.**
 5. `agent_worker` with FastStream, quorum queue, DLX, claim/lease. Replace `crawl_worker`/`llm_worker` in compose. Upgrade RabbitMQ to 4.3+.
 6. Ingress/egress pipelines with the first guards (`max_length`, `pii_masking`). **Done** (egress guards are placeholders).

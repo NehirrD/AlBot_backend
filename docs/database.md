@@ -14,7 +14,7 @@ PostgreSQL, accessed through SQLAlchemy (async) with Alembic migrations. This do
 | Users | `users` |
 | Catalog | `categories`, `category_criteria`, `products`, `favorites` |
 | Chat | `chat_sessions`, `chat_messages` |
-| Agent | `search_jobs`, `crawled_pages`, `agent_steps`, `search_queries`, `recommendations` |
+| Agent | `agent_runs`, `context_log`, `crawled_pages`, `search_queries`, `recommendations` |
 | Admin | `admin_audit_log` |
 
 ### Where each table is defined
@@ -27,7 +27,7 @@ Each table lives in the `models.py` of the feature that owns it. Foreign keys to
 | `features/auth/models.py` | `users` | none |
 | `features/catalog/models.py` | `categories`, `category_criteria`, `products`, `favorites` | `stock_status` |
 | `features/chat/models.py` | `chat_sessions`, `chat_messages` | `message_role`, `session_status` |
-| `features/agent/models.py` | `search_jobs`, `agent_steps`, `recommendations` | `job_status` |
+| `features/agent/models.py` | `agent_runs`, `context_log`, `recommendations` | `run_status` |
 | `features/search/models.py` | `search_queries`, `crawled_pages` | none |
 | `features/admin/models.py` | `admin_audit_log` | none |
 
@@ -120,94 +120,83 @@ Individual messages in a chat.
 | `sequence` | Order inside the chat. `(session_id, sequence)` is unique |
 | `token_count` | Size of the message, used to fit the context budget |
 | `is_deleted` | Soft delete: hide instead of really deleting |
-| `metadata` | Extra info, e.g. which job produced the message |
+| `metadata` | Extra info, e.g. which run produced the message |
 
 ## 6. Agent
 
-### `search_jobs`
-The **checkpoint** of one search. If a worker crashes, another worker reads this row and continues from the saved step.
+### `agent_runs`
+The **checkpoint** of one agent run (one user message, one full pass of the agent). If a worker crashes, another worker reads this row and continues from the saved step.
 
 | Column | Purpose |
 |---|---|
 | `session_id` | Which chat the request came from |
-| `trigger_message_id` | Which message started the job |
-| `current_step` | Where the job is: `plan`, `collect`, `validate`, `research`, `rank`, `done`, `failed` |
+| `trigger_message_id` | Which message started the run |
+| `current_step` | Where the run is: `plan`, `collect`, `validate`, `research`, `rank`, `done`, `failed` |
 | `status` | Overall state: `queued`, `running`, `waiting_user`, `completed`, `failed`, `cancelled` |
-| `context_snapshot` | Small summary of the job: filters, id lists, counters. Never raw HTML |
-| `replan_count` | How many times the job was re-planned (max 2) |
+| `context_snapshot` | Small summary of the run: filters, id lists, counters. Never raw HTML |
+| `replan_count` | How many times the run was re-planned (max 2) |
 | `tool_call_count` | How many tools were called (max 8) |
-| `cost_usd` | LLM cost spent on this job |
+| `cost_usd` | LLM cost spent on this run |
 | `last_error` | Last error message |
-| `started_at` / `finished_at` | When the job started and ended |
+| `claimed_by` / `lease_until` | Which worker runs this run and until when its claim is valid |
+| `started_at` / `finished_at` | When the run started and ended |
 
-`current_step` is *where* the job is; `status` is *how* it is doing. For example, a job asking the user a question is in `plan` with status `waiting_user`.
+`current_step` is *where* the run is; `status` is *how* it is doing. For example, a run asking the user a question is in `plan` with status `waiting_user`.
 
-### context_log
+### `context_log`
 
-Append-only journal of a job: one row per event (user message, step start/finish, LLM call, tool call, decision, assistant message, error). Rows are never updated. Before each LLM call, the agent reads the events it needs from here and builds a short prompt, so the whole history is never sent. Token and cost totals can be calculated with `SUM` over the rows.
+Append-only journal of a run: one row per event (user message, step start/finish, LLM call, tool call, decision, assistant message, error). Rows are never updated. Before each LLM call, the agent reads the events it needs from here and builds a short prompt, so the whole history is never sent. Token and cost totals can be calculated with `SUM` over the rows.
 
 This table has no `updated_at` on purpose, because rows never change. It is the exception to the common columns rule.
 
 | Column | Purpose |
 |---|---|
-| session_id | Which chat. Makes session-level queries possible ("how many tokens did this chat use?") |
-| job_id | Which job. Events are deleted with the job (`ON DELETE CASCADE`) |
-| message_id | Related chat message, nullable. The message text is not copied here, so the same information never lives in two places |
-| seq | Order inside the job (1, 2, 3...). Used instead of a timestamp because two events can happen in the same millisecond. `(job_id, seq)` is unique |
-| kind | Event type: user_message, step_started, step_finished, llm_call, tool_call, decision, assistant_message, error |
-| actor | Who did it: user, orchestrator, llm_cheap, llm_strong, tool |
-| step | Agent step (plan, collect...). Empty for events like user messages |
-| replan_round | Re-plan round (1, 2, 3), so two PLAN runs do not get mixed |
-| summary | Short internal note, e.g. "31 products removed by price" |
-| public_message | Sentence shown to the user. If empty, nothing is shown |
-| data | Structured data for machines: criteria, filters, id lists, counters. Never raw HTML or full product bodies |
-| model | LLM model used (llm_call rows only) |
-| prompt_tokens / completion_tokens | Tokens sent and received (llm_call rows only) |
-| cost_usd | Cost of this call, 6 decimals (llm_call rows only) |
-| latency_ms | How long the call took (llm_call rows only) |
-| created_at | When the event happened |
+| `session_id` | Which chat. Makes session-level queries possible ("how many tokens did this chat use?") |
+| `run_id` | Which run. Events are deleted with the run (`ON DELETE CASCADE`) |
+| `message_id` | Related chat message, nullable. The message text is not copied here, so the same information never lives in two places |
+| `seq` | Order inside the run (1, 2, 3...). Used instead of a timestamp because two events can happen in the same millisecond. `(run_id, seq)` is unique |
+| `kind` | Event type: user_message, step_started, step_finished, llm_call, tool_call, decision, assistant_message, error |
+| `actor` | Who did it: user, orchestrator, llm_cheap, llm_strong, tool |
+| `step` | Agent step (plan, collect...). Empty for events like user messages |
+| `replan_round` | Re-plan round (1, 2, 3), so two PLAN runs do not get mixed |
+| `summary` | Short internal note, e.g. "31 products removed by price" |
+| `public_message` | Sentence shown to the user. If empty, nothing is shown |
+| `data` | Structured data for machines: criteria, filters, id lists, counters. Never raw HTML or full product bodies |
+| `model` | LLM model used (llm_call rows only) |
+| `prompt_tokens` / `completion_tokens` | Tokens sent and received (llm_call rows only) |
+| `cost_usd` | Cost of this call, 6 decimals (llm_call rows only) |
+| `latency_ms` | How long the call took (llm_call rows only) |
+| `created_at` | When the event happened |
 
-Indexes: `(job_id, seq)` unique, `(session_id, created_at)` for session-level queries.
+Indexes: `(run_id, seq)` unique, `(session_id, created_at)` for session-level queries.
 
-`seq` is assigned in one place only: the orchestrator's journal append function. A job is processed by one worker at a time, so "last seq + 1" is enough. If two writers collide, the unique constraint catches it.
+`seq` is assigned in one place only: the orchestrator's journal append function. A run is processed by one worker at a time, so "last seq + 1" is enough. If two writers collide, the unique constraint catches it.
+
+LLM call traces (model, tokens, cost, latency) are rows with `kind="llm_call"`. They replace the old `agent_steps` table.
 
 ### `crawled_pages`
-Raw HTML pages fetched by the crawler. They are large, so they live in their own table; `search_jobs` only points to them by id. This also prevents raw HTML from being sent to the LLM by accident.
+Raw HTML pages fetched by the crawler. They are large, so they live in their own table; `agent_runs` only points to them by id. This also prevents raw HTML from being sent to the LLM by accident.
 
 | Column | Purpose |
 |---|---|
-| `job_id` | Which job fetched it. `(job_id, url)` is unique |
+| `run_id` | Which run fetched it. `(run_id, url)` is unique |
 | `source` | Which site |
 | `url` | Page address |
 | `http_status` | Whether the page loaded (200) or failed (404, 403) |
 | `html` | Raw page content |
 | `fetched_at` | When it was fetched |
 
-Old jobs' pages will need a cleanup job later (for example after 7 days).
-
-### `agent_steps`
-A trace of every step. It answers "why did the agent recommend this?" and "why was this job so expensive?". Very useful for debugging.
-
-| Column | Purpose |
-|---|---|
-| `job_id` / `step_number` | Which job, which step in order (unique together) |
-| `step` | Which step: `plan`, `collect`, `validate`, `research`, `rank` |
-| `input_context` | What the LLM was shown in this step |
-| `output` | What the LLM answered |
-| `model` | Which model was used (cheap or strong) |
-| `prompt_tokens` / `completion_tokens` | Tokens sent and received (cost calculation) |
-| `latency_ms` | How long the step took |
-| `error` | Error, if the step failed |
+Old runs' pages will need a cleanup job later (for example after 7 days).
 
 ### `search_queries`
 The user's request turned into a search. Keeps what filters "affordable laptop for rendering" became.
 
 | Column | Purpose |
 |---|---|
-| `session_id` / `job_id` / `message_id` | Which chat, job and message |
+| `session_id` / `run_id` / `message_id` | Which chat, run and message |
 | `raw_query` | The text that was searched |
 | `extracted_filters` | Extracted filters, e.g. `{"max_price": 40000, "min_ram": 16}` |
-| `search_round` | 1 for the first search, 2 or 3 when the job was re-planned |
+| `search_round` | 1 for the first search, 2 or 3 when the run was re-planned |
 | `status` | `pending`, `done`, `failed` |
 
 ### `recommendations`
@@ -215,7 +204,7 @@ The 3-5 products shown to the user. Without this table the information "which pr
 
 | Column | Purpose |
 |---|---|
-| `job_id` | Which job recommended it. `(job_id, product_id)` is unique |
+| `run_id` | Which run recommended it. `(run_id, product_id)` is unique |
 | `product_id` | Which product |
 | `rank` | Position (1 is best) |
 | `score` | Suitability score |
@@ -242,7 +231,7 @@ An enum limits a column to a fixed list of values, which prevents typos.
 |---|---|---|
 | `message_role` | `user`, `assistant`, `system`, `tool` | `chat_messages.role` |
 | `session_status` | `active`, `archived` | `chat_sessions.status` |
-| `job_status` | `queued`, `running`, `waiting_user`, `completed`, `failed`, `cancelled` | `search_jobs.status` |
+| `run_status` | `queued`, `running`, `waiting_user`, `completed`, `failed`, `cancelled` | `agent_runs.status` |
 | `stock_status` | `in_stock`, `out_of_stock`, `unknown` | `products.stock_status` |
 
-`search_jobs.current_step` and `agent_steps.step` are plain `varchar` on purpose: the steps are defined as an enum in code (`machine.py`), so adding a step does not need a migration.
+`agent_runs.current_step` is a plain `varchar` on purpose: the steps are defined as an enum in code (`internal/fsm.py`), so adding a step does not need a migration.
