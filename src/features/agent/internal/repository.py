@@ -1,4 +1,5 @@
-# DB ile konuşan tek yer. Orchestrator ve router SQL yazmaz, bu sınıfı çağırır.
+# The only place that talks to the database.
+# The orchestrator and router write no SQL; they call this class.
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
@@ -177,8 +178,9 @@ class AgentRepository:
             return {}
         metrics = event.get("data") or {}
         cost = metrics.get("cost_usd")
+        model = metrics.get("model")
         return {
-            "model": metrics.get("model"),
+            "model": model[:64] if model else None,  # column is String(64)
             "prompt_tokens": metrics.get("prompt_tokens"),
             "completion_tokens": metrics.get("completion_tokens"),
             "latency_ms": metrics.get("duration_ms"),

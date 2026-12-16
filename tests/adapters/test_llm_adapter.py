@@ -2,7 +2,9 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
+from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageFunctionToolCall
 
 from adapters.llm.dtos.llm_request_dto import LLMRequestDto, Message
@@ -10,8 +12,9 @@ from adapters.llm.errors import LLMResponseError
 from adapters.llm.llm_adapter import LLMAdapter
 
 
-def create_response(content=None, tool_calls=None, finish_reason="stop"):
-    return SimpleNamespace(
+def create_response(content=None, tool_calls=None, finish_reason="stop", headers=None):
+    """Mimics the raw response of ``chat.completions.with_raw_response.create``."""
+    completion = SimpleNamespace(
         choices=[
             SimpleNamespace(
                 message=SimpleNamespace(
@@ -24,6 +27,7 @@ def create_response(content=None, tool_calls=None, finish_reason="stop"):
         model="albot-cheap",
         usage=None,
     )
+    return SimpleNamespace(parse=lambda: completion, headers=headers or {})
 
 
 def test_default_max_tokens():
@@ -97,7 +101,7 @@ def test_successful_text_response():
             )
 
             with patch.object(
-                adapter.client.chat.completions,
+                adapter.client.chat.completions.with_raw_response,
                 "create",
                 new_callable=AsyncMock,
                 return_value=create_response("Merhaba!"),
@@ -152,7 +156,7 @@ def test_empty_content_with_tool_calls_is_valid():
             )
 
             with patch.object(
-                adapter.client.chat.completions,
+                adapter.client.chat.completions.with_raw_response,
                 "create",
                 new_callable=AsyncMock,
                 return_value=create_response(
@@ -198,7 +202,7 @@ def test_sdk_tool_calls_are_preserved_with_multiple_calls_and_content():
                 messages=[Message(role="user", content="Ankara")],
             )
             with patch.object(
-                adapter.client.chat.completions,
+                adapter.client.chat.completions.with_raw_response,
                 "create",
                 new_callable=AsyncMock,
                 return_value=create_response(
@@ -266,7 +270,7 @@ def test_tool_call_conversation_round_trip_with_mocked_async_openai():
                     create_response(content="Ankara'da hava açık."),
                 ]
             )
-            client.chat.completions.create = create
+            client.chat.completions.with_raw_response.create = create
             client.close = AsyncMock()
 
             adapter = LLMAdapter()
@@ -362,7 +366,7 @@ def test_content_and_tool_call_empty_boundaries(content, tool_calls, raises):
             )
 
             with patch.object(
-                adapter.client.chat.completions,
+                adapter.client.chat.completions.with_raw_response,
                 "create",
                 new_callable=AsyncMock,
                 return_value=create_response(content=content, tool_calls=tool_calls),
@@ -441,7 +445,7 @@ def test_tools_and_json_mode_are_forwarded():
             )
 
             with patch.object(
-                adapter.client.chat.completions,
+                adapter.client.chat.completions.with_raw_response,
                 "create",
                 new_callable=AsyncMock,
                 return_value=create_response('{"success": true}'),
@@ -462,5 +466,88 @@ def test_tools_and_json_mode_are_forwarded():
                 assert response.content == '{"success": true}'
         finally:
             await adapter.close()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("headers", "expected"),
+    [
+        ({"x-litellm-response-cost": "0.000123"}, 0.000123),
+        ({"x-litellm-response-cost": "not-a-number"}, None),
+        ({"x-litellm-response-cost": "-1"}, None),
+        ({}, None),
+    ],
+)
+def test_cost_comes_from_litellm_response_header(headers, expected):
+    async def scenario():
+        adapter = LLMAdapter()
+
+        try:
+            with patch.object(
+                adapter.client.chat.completions.with_raw_response,
+                "create",
+                new_callable=AsyncMock,
+                return_value=create_response("ok", headers=headers),
+            ):
+                response = await adapter.generate(
+                    LLMRequestDto(
+                        model="albot-cheap",
+                        messages=[Message(role="user", content="Merhaba!")],
+                    )
+                )
+
+            assert response.cost_usd == expected
+        finally:
+            await adapter.close()
+
+    asyncio.run(scenario())
+
+
+def test_real_sdk_response_maps_model_reasoning_tokens_and_cost():
+    """Runs the real OpenAI SDK against a mocked HTTP transport (no network)."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = {
+            "id": "chatcmpl-1",
+            "object": "chat.completion",
+            "created": 1,
+            "model": "groq/openai/gpt-oss-120b",
+            "choices": [{
+                "index": 0,
+                "message": {"role": "assistant", "content": "ok"},
+                "finish_reason": "stop",
+            }],
+            "usage": {
+                "prompt_tokens": 30,
+                "completion_tokens": 12,
+                "total_tokens": 42,
+                "completion_tokens_details": {"reasoning_tokens": 7},
+            },
+        }
+        return httpx.Response(200, json=body, headers={"x-litellm-response-cost": "0.00042"})
+
+    async def scenario():
+        adapter = LLMAdapter()
+        await adapter.close()
+        adapter.client = AsyncOpenAI(
+            base_url="http://litellm.test/v1",
+            api_key="test-key",
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        )
+        try:
+            response = await adapter.generate(
+                LLMRequestDto(
+                    model="albot-strong",
+                    messages=[Message(role="user", content="Merhaba!")],
+                )
+            )
+        finally:
+            await adapter.close()
+
+        assert response.content == "ok"
+        assert response.model == "groq/openai/gpt-oss-120b"
+        assert response.reasoning_tokens == 7
+        assert response.cost_usd == 0.00042
 
     asyncio.run(scenario())

@@ -122,7 +122,7 @@ Rules (planned):
 - `ContextDossier` holds the in-memory journal events and the `RunState` snapshot (`internal/run_state.py`). Steps read and write `dossier.state`.
 - `AgentRepository.save_checkpoint()` writes the new journal rows and the `agent_runs` row (snapshot, `current_step`, counters) in **one transaction**.
 - Resume loads `RunState` from `context_snapshot` (`load_dossier()`) and continues at `state.current_step`.
-- **`llm_call` rows:** a step returns its LLM call metrics in `StepResult.llm_calls`. The orchestrator turns each one into a `kind="llm_call"` journal row (actor `llm_cheap` / `llm_strong`, `data` = the metrics) and adds its cost to `state.cost_usd` (a missing cost counts as 0). The rows are saved by the step's checkpoint, in the same transaction as `step_finished` and the snapshot; `save_checkpoint` copies model, tokens, latency and cost into the `context_log` telemetry columns. A failed step's calls are journaled too, before its `error` row. They have no `public_message`, so they are never published to Redis.
+- **`llm_call` rows:** a step returns its LLM call metrics in `StepResult.llm_calls`. The orchestrator turns each one into a `kind="llm_call"` journal row (actor `llm_cheap` / `llm_strong` from the alias, `data` = the metrics) and adds its cost to `state.cost_usd` (a missing cost counts as 0). The rows are saved by the step's checkpoint, in the same transaction as `step_finished` and the snapshot; `save_checkpoint` copies model, tokens, latency and cost into the `context_log` telemetry columns. A failed step's calls are journaled too (from `LLMCallFailed.calls`), before its `error` row. They have no `public_message`, so they are never published to Redis.
 
 ## 5. Agent boundary: single entry, single exit
 
@@ -185,9 +185,11 @@ Tools: `web_search` first. Later `search_reviews`, `youtube_transcript`.
 
 The old step-specific **gateway** (`LLMGateway.plan()` / `replan()` / `rank()`, class `RealLLM`) put prompt operations inside the LLM layer, so every new step needed a new gateway method. It was removed. Steps now own their LLM calls:
 
-- `ask_json(model, system, user, schema)` sends the request with `response_format={"type": "json_object"}`, validates the answer against the pydantic `schema` and, if validation fails, retries once with the validation error in the prompt. It returns `LLMResult(value, calls)`, where `calls` is a list of `LLMCallMetrics` (one per request, retries included).
-- `ask_text(model, system, user)` returns plain text the same way.
-- PLAN (`PLAN_SYSTEM_PROMPT`, schema `SearchFilters`), its re-plan path (`REPLAN_SYSTEM_PROMPT`, same schema) and RANK (`RANK_SYSTEM_PROMPT`, schema `RankResponse`) call `ask_json` and return the metrics in `StepResult.llm_calls` (section 4).
+- `ask_json(model, system, user, schema, temperature=0.2)` sends the request with `response_format={"type": "json_object"}`, validates the answer against the pydantic `schema` and, if validation fails, retries once with the validation error in the prompt. It returns `LLMResult(value, calls)`, where `calls` is a list of `LLMCallMetrics` (one per request, retries included).
+- `ask_text(model, system, user, temperature=0.7)` returns plain text the same way.
+- `LLMCallMetrics` holds `alias` (what we asked for), `model` (the model that actually answered, from the response; `None` if the request failed), prompt / completion / reasoning tokens, `duration_ms` and `cost_usd`. The cost comes from LiteLLM Proxy's `x-litellm-response-cost` response header (the adapter reads it); `None` when the proxy does not send it.
+- Errors: an adapter error is raised as `LLMCallFailed` (the original error is its `__cause__`); a response that fails validation twice raises `LLMValidationError`, a subclass. Both carry `calls`, so the metrics of failed calls are still journaled.
+- PLAN (`PLAN_SYSTEM_PROMPT`, schema `SearchFilters`, temperature 0.2), its re-plan path (`REPLAN_SYSTEM_PROMPT`, same schema and temperature) and RANK (`RANK_SYSTEM_PROMPT`, schema `RankResponse`, temperature 0.3) call `ask_json` and return the metrics in `StepResult.llm_calls` (section 4).
 - `instructor` is no longer a dependency: pydantic validation plus one retry inside `LLMClient` covers what it was used for.
 
 Still planned: prompts move from `internal/prompts.py` into the step files, and category-specific prompt parts into category profiles.

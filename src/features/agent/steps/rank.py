@@ -3,13 +3,13 @@ import json
 from pydantic import BaseModel, Field
 
 from features.agent.internal.fsm import Step
-from features.agent.internal.llm_client import LLMCallMetrics
+from features.agent.internal.llm_client import LLMCallFailed, LLMCallMetrics
 from features.agent.internal.prompts import RANK_SYSTEM_PROMPT
 from features.agent.steps.base import BaseStep, StepResult
 
-TOP_N = 3  # kullanıcıya en fazla kaç öneri gösterilecek
-
+TOP_N = 3  # max number of recommendations shown to the user
 RANK_MODEL = "albot-strong"
+RANK_TEMPERATURE = 0.3
 
 
 class RankedRecommendation(BaseModel):
@@ -51,6 +51,7 @@ class RankStep(BaseStep):
                 system=RANK_SYSTEM_PROMPT,
                 user=json.dumps(payload, ensure_ascii=False),
                 schema=RankResponse,
+                temperature=RANK_TEMPERATURE,
             )
             llm_calls = result.calls
             raw = result.value.model_dump(mode="json")
@@ -60,7 +61,8 @@ class RankStep(BaseStep):
         except Exception as error:
             recs = []
             note = f"LLM ranking failed ({error}), fallback used"
-            llm_calls = getattr(error, "calls", [])
+            if isinstance(error, LLMCallFailed):
+                llm_calls = error.calls
 
         if not recs:
             recs = self._fallback(products)
@@ -79,16 +81,16 @@ class RankStep(BaseStep):
 
     @staticmethod
     def _from_llm(raw: dict, products: list[dict]) -> list[dict]:
-        by_id = {str(p["id"]): p for p in products}  # çapraz kontrol: sadece bizim ürünlerimiz
+        by_id = {str(p["id"]): p for p in products}  # cross-check: only our own products
         recs, seen = [], set()
         for item in raw.get("recommendations", []):
             pid = str(item.get("id"))
-            if pid not in by_id or pid in seen:  # uydurma ya da tekrar eden id'yi atla
+            if pid not in by_id or pid in seen:  # skip invented or repeated ids
                 continue
             seen.add(pid)
             recs.append({
                 "rank": len(recs) + 1,
-                "product": by_id[pid],  # ürün bilgisi bizim verimizden, LLM'den değil
+                "product": by_id[pid],  # product data comes from our data, not from the LLM
                 "score": RankStep._score(item.get("score")),
                 "reason": str(item.get("reason", "")).strip(),
             })
@@ -99,13 +101,13 @@ class RankStep(BaseStep):
     @staticmethod
     def _score(value) -> float | None:
         try:
-            return max(0.0, min(100.0, float(value)))  # 0-100 arasına sıkıştır
+            return max(0.0, min(100.0, float(value)))  # clamp to 0-100
         except (TypeError, ValueError):
             return None
 
     @staticmethod
     def _fallback(products: list[dict]) -> list[dict]:
-        # LLM çalışmazsa: önce çok RAM, sonra ucuz fiyat
+        # if the LLM fails: most RAM first, then lowest price
         best = sorted(products, key=lambda p: (-(p.get("ram_gb") or 0), p["price"]))[:TOP_N]
         return [
             {"rank": i, "product": p, "score": None,

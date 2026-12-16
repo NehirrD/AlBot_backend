@@ -2,7 +2,6 @@ import asyncio
 import json
 from uuid import uuid4
 
-import pytest
 from pydantic import BaseModel
 
 from features.agent.dtos import SearchFilters
@@ -10,6 +9,7 @@ from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.gateways import FakeDataset, StepContext
 from features.agent.internal.llm_client import (
+    LLMCallFailed,
     LLMCallMetrics,
     LLMResult,
     LLMValidationError,
@@ -22,6 +22,11 @@ from features.agent.internal.prompts import (
 from features.agent.internal.run_state import RunState
 from features.agent.steps.plan import PlanStep
 from features.agent.steps.rank import RankResponse, RankStep
+
+
+def _metrics(alias, prompt_tokens=12):
+    return LLMCallMetrics(alias=alias, model=f"provider/{alias}", prompt_tokens=prompt_tokens,
+                          completion_tokens=6, duration_ms=34)
 
 
 async def _no_progress(message: str) -> None:
@@ -41,7 +46,7 @@ class FakeLLMClient:
         value = self.values[schema]
         return LLMResult(
             value=value,
-            calls=[LLMCallMetrics(model, 12, 6, 34, None)],
+            calls=[_metrics(model)],
         )
 
 
@@ -64,9 +69,10 @@ def test_plan_step_calls_generic_client_and_preserves_output_shape():
     assert request["system"] == PLAN_SYSTEM_PROMPT
     assert request["user"] == dossier.user_query
     assert request["schema"] is SearchFilters
+    assert request["temperature"] == 0.2
     assert result.data == {"filters": filters.model_dump(mode="json"), "replan": False}
     assert dossier.state.filters == filters.model_dump(mode="json")
-    assert result.llm_calls == [LLMCallMetrics("albot-cheap", 12, 6, 34, None)]
+    assert result.llm_calls == [_metrics("albot-cheap")]
 
 
 def test_replan_goes_through_ask_json_with_previous_filters():
@@ -90,6 +96,7 @@ def test_replan_goes_through_ask_json_with_previous_filters():
     assert request["model"] == "albot-cheap"
     assert request["system"] == REPLAN_SYSTEM_PROMPT
     assert request["schema"] is SearchFilters
+    assert request["temperature"] == 0.2
     assert json.loads(request["user"]) == {
         "user_request": "Oyun laptopu",
         "previous_filters": strict,
@@ -97,7 +104,7 @@ def test_replan_goes_through_ask_json_with_previous_filters():
     }
     assert result.data["replan"] is True
     assert dossier.state.filters["requirements"]["min_ram_gb"] == 16
-    assert result.llm_calls == [LLMCallMetrics("albot-cheap", 12, 6, 34, None)]
+    assert result.llm_calls == [_metrics("albot-cheap")]
 
 
 def _rank_dossier(products):
@@ -143,6 +150,7 @@ def test_rank_step_uses_typed_response_and_preserves_recommendation_shape():
     assert request["model"] == "albot-strong"
     assert request["system"] == RANK_SYSTEM_PROMPT
     assert request["schema"] is RankResponse
+    assert request["temperature"] == 0.3
     assert payload["user_request"] == "Gaming laptop"
     assert payload["requirements"] == {"min_ram_gb": 16}
     assert payload["candidates"] == products
@@ -150,7 +158,7 @@ def test_rank_step_uses_typed_response_and_preserves_recommendation_shape():
     assert dossier.state.recommendations == [
         {"rank": 1, "product_id": "p1", "score": 92.0, "reason": "Daha uygun özellikler."}
     ]
-    assert result.llm_calls == [LLMCallMetrics("albot-strong", 12, 6, 34, None)]
+    assert result.llm_calls == [_metrics("albot-strong")]
 
 
 def test_rank_validation_failure_keeps_fallback_and_call_telemetry():
@@ -158,7 +166,7 @@ def test_rank_validation_failure_keeps_fallback_and_call_telemetry():
         {"id": "p1", "title": "Laptop 1", "price": 1000, "ram_gb": 8, "gpu": "RTX"},
         {"id": "p2", "title": "Laptop 2", "price": 900, "ram_gb": 32, "gpu": "RTX"},
     ]
-    calls = [LLMCallMetrics("albot-strong", 20, 10, 45, None)]
+    calls = [_metrics("albot-strong", prompt_tokens=20)]
 
     class FailingLLMClient:
         async def ask_json(self, model, system, user, schema, temperature=None):
@@ -182,3 +190,26 @@ def test_rank_validation_failure_keeps_fallback_and_call_telemetry():
 
 def test_rank_response_schema_is_a_pydantic_model():
     assert issubclass(RankResponse, BaseModel)
+
+
+def test_rank_adapter_failure_keeps_fallback_and_failed_call_telemetry():
+    products = [
+        {"id": "p1", "title": "Laptop 1", "price": 1000, "ram_gb": 8, "gpu": "RTX"},
+        {"id": "p2", "title": "Laptop 2", "price": 900, "ram_gb": 32, "gpu": "RTX"},
+    ]
+    calls = [LLMCallMetrics(alias="albot-strong", model=None, prompt_tokens=None,
+                            completion_tokens=None, duration_ms=60)]
+
+    class TimingOutLLMClient:
+        async def ask_json(self, model, system, user, schema, temperature=None):
+            raise LLMCallFailed("LLM request failed (albot-strong): timeout", calls)
+
+    dossier = _rank_dossier(products)
+    result = asyncio.run(
+        RankStep().run(dossier, StepContext(TimingOutLLMClient(), ListDataset(products)),
+                       _no_progress)
+    )
+
+    assert [rec["product_id"] for rec in dossier.state.recommendations] == ["p2", "p1"]
+    assert result.llm_calls == calls
+    assert "fallback used" in result.summary

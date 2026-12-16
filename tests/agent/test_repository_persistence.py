@@ -191,3 +191,16 @@ def test_llm_call_rows_and_run_row_share_one_transaction(monkeypatch):
     assert [row.kind for row in session.rows] == ["step_started", "llm_call", "step_finished"]
     [statement] = session.statements  # the agent_runs UPDATE, in the same transaction
     assert statement.compile().params["cost_usd"] == Decimal("0.002")
+
+
+def test_llm_call_model_longer_than_the_column_is_cut(monkeypatch):
+    long_model = "provider/" + "x" * 80
+    dossier = make_dossier([
+        {"kind": "llm_call", "data": {"alias": "albot-cheap", "model": long_model,
+                                      "duration_ms": 1}},
+    ])
+
+    row = run_checkpoint(monkeypatch, dossier).rows[0]
+
+    assert row.model == long_model[:64]
+    assert row.data["model"] == long_model  # the journal data keeps the full name

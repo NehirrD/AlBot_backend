@@ -7,7 +7,7 @@ import pytest
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.gateways import StepContext, FakeDataset
-from features.agent.internal.llm_client import LLMCallMetrics, LLMResult
+from features.agent.internal.llm_client import LLMCallFailed, LLMCallMetrics, LLMResult
 from features.agent.internal.orchestrator import Orchestrator
 from features.agent.internal.prompts import (
     PLAN_SYSTEM_PROMPT,
@@ -66,8 +66,8 @@ class FakeLLM:
                                   payload["candidates"])
         else:
             raise AssertionError(f"unexpected system prompt: {system[:40]}")
-        call = LLMCallMetrics(model=model, prompt_tokens=12, completion_tokens=6,
-                              duration_ms=34, cost_usd=self.cost_usd)
+        call = LLMCallMetrics(alias=model, model=f"provider/{model}", prompt_tokens=12,
+                              completion_tokens=6, duration_ms=34, cost_usd=self.cost_usd)
         return LLMResult(value=schema.model_validate(raw), calls=[call])
 
 
@@ -117,6 +117,15 @@ def test_resume_continues_from_snapshot_step():
 class FailingLLM(FakeLLM):
     async def plan(self, query: str) -> dict:
         raise RuntimeError("llm down")
+
+
+class FailingCallLLM(FakeLLM):
+    """The request reaches the LLM layer but fails there (e.g. a timeout)."""
+
+    async def ask_json(self, model, system, user, schema, temperature=None):
+        calls = [LLMCallMetrics(alias=model, model=None, prompt_tokens=None,
+                                completion_tokens=None, duration_ms=50)]
+        raise LLMCallFailed("LLM request failed (albot-cheap): timeout", calls) from TimeoutError()
 
 
 class FakeRepository:
@@ -323,7 +332,9 @@ def test_each_llm_call_is_journaled_in_the_step_checkpoint():
     asyncio.run(_orchestrator_with(repo, FakeLLM()).run(dossier))
 
     calls = [e for e in dossier.events if e["kind"] == "llm_call"]
-    assert [(e["actor"], e["step"]) for e in calls] == [("llm_cheap", "plan"), ("llm_strong", "rank")]
+    assert [(e["actor"], e["step"]) for e in calls] == [
+        ("llm_cheap", "plan"), ("llm_strong", "rank"),
+    ]
     assert calls[0]["data"]["prompt_tokens"] == 12
     assert calls[0]["public_message"] is None  # internal row: never published
     # each llm_call row is saved in the same checkpoint as its step_finished row
@@ -363,3 +374,27 @@ def test_llm_cost_feeds_the_cost_cap():
     assert final == Step.DONE
     assert len(plans) == 1
     assert limits and limits[0].startswith("cost cap reached")
+
+
+def test_failed_llm_call_is_journaled_before_the_error():
+    repo = FakeRepository()
+    dossier = _dossier()
+
+    final = asyncio.run(_orchestrator_with(repo, FailingCallLLM()).run(dossier))
+
+    assert final == Step.FAILED
+    assert repo.checkpoints[-1]["events"] == ["llm_call", "error", "run_failed"]
+    call = next(e for e in dossier.events if e["kind"] == "llm_call")
+    assert call["actor"] == "llm_cheap"
+    assert call["summary"] == "LLM request failed"
+    assert call["data"]["model"] is None and call["data"]["duration_ms"] == 50
+
+
+def test_llm_call_row_records_the_model_that_answered():
+    dossier = _dossier()
+
+    asyncio.run(_orchestrator().run(dossier))
+
+    call = next(e for e in dossier.events if e["kind"] == "llm_call")
+    assert call["data"]["alias"] == "albot-cheap"
+    assert call["data"]["model"] == "provider/albot-cheap"

@@ -14,3 +14,4 @@ class LLMResponseDto(BaseModel):
     completion_tokens: int | None = Field(default=None, ge=0)
     reasoning_tokens: int | None = Field(default=None, ge=0)
     total_tokens: int | None = Field(default=None, ge=0)
+    cost_usd: float | None = Field(default=None, ge=0)  # None = not reported by the proxy

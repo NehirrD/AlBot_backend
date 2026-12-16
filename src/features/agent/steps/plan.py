@@ -6,6 +6,7 @@ from features.agent.internal.prompts import PLAN_SYSTEM_PROMPT, REPLAN_SYSTEM_PR
 from features.agent.steps.base import BaseStep, StepResult
 
 PLAN_MODEL = "albot-cheap"
+PLAN_TEMPERATURE = 0.2  # used for the first plan and for re-plans
 
 
 class PlanStep(BaseStep):
@@ -28,6 +29,7 @@ class PlanStep(BaseStep):
             system, user = PLAN_SYSTEM_PROMPT, context_dossier.user_query
         result = await ctx.llm.ask_json(
             model=PLAN_MODEL, system=system, user=user, schema=SearchFilters,
+            temperature=PLAN_TEMPERATURE,
         )
         filters = result.value
         state.filters = filters.model_dump(mode="json")

@@ -5,6 +5,7 @@ from features.agent.steps.base import BaseStep
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import DEFAULT_NEXT, Step, check
 from features.agent.internal.gateways import StepContext
+from features.agent.internal.llm_client import LLMCallFailed, LLMCallMetrics
 from features.agent.internal.progress import DEFAULT_FAILED_REASON, RUN_COMPLETED, RUN_FAILED
 from features.agent.internal.run_output import RunOutput
 from features.agent.models import RunStatus
@@ -50,7 +51,8 @@ class Orchestrator:
         return progress
 
     @staticmethod
-    def _record_llm_calls(dossier: ContextDossier, step: Step, calls) -> None:
+    def _record_llm_calls(dossier: ContextDossier, step: Step,
+                          calls: list[LLMCallMetrics]) -> None:
         """Writes one llm_call journal row per LLM request and adds its cost to the snapshot.
 
         The rows are saved by the next checkpoint, in the same transaction as the
@@ -60,9 +62,9 @@ class Orchestrator:
             dossier.state.cost_usd += call.cost_usd or 0.0
             dossier.add(
                 "llm_call",
-                f"llm_{call.model.removeprefix('albot-')}",
+                f"llm_{call.alias.removeprefix('albot-')}",
                 step,
-                summary="LLM request completed",
+                summary="LLM request completed" if call.model else "LLM request failed",
                 data=asdict(call),
             )
 
@@ -136,7 +138,8 @@ class Orchestrator:
                 # step_finished + snapshot + current_step=nxt in one commit
                 await self._save(context_dossier, step=nxt)
             except Exception as e:
-                self._record_llm_calls(context_dossier, current, getattr(e, "calls", []))
+                if isinstance(e, LLMCallFailed):
+                    self._record_llm_calls(context_dossier, current, e.calls)
                 context_dossier.add("error", "orchestrator", current, summary=str(e))
                 return await self._finish(context_dossier, Step.FAILED, error=str(e))
             # The step is finished and saved -> renew the lease.
