@@ -1,5 +1,7 @@
+import logging
 import math
 
+import httpx
 from openai import (
     APIConnectionError,
     APIStatusError,
@@ -25,18 +27,30 @@ from adapters.llm.llm_base import BaseLLMAdapter
 from core.config import llm_settings
 
 LITELLM_COST_HEADER = "x-litellm-response-cost"
+LITELLM_MODEL_ID_HEADER = "x-litellm-model-id"
+
+logger = logging.getLogger(__name__)
 
 
 class LLMAdapter(BaseLLMAdapter):
     """Communicates with LiteLLM Proxy instead of individual providers."""
 
     def __init__(self):
-        proxy_base_url = llm_settings.LITELLM_PROXY_URL.rstrip("/")
-        if not proxy_base_url.endswith("/v1"):
-            proxy_base_url += "/v1"
+        proxy_root_url = llm_settings.LITELLM_PROXY_URL.rstrip("/")
+        if proxy_root_url.endswith("/v1"):
+            proxy_root_url = proxy_root_url[:-3].rstrip("/")
 
-        self.client = AsyncOpenAI(base_url=proxy_base_url, api_key=llm_settings.LITELLM_API_KEY)
+        self.client = AsyncOpenAI(
+            base_url=f"{proxy_root_url}/v1",
+            api_key=llm_settings.LITELLM_API_KEY,
+        )
+        self.model_info_client = httpx.AsyncClient(
+            base_url=proxy_root_url,
+            headers={"Authorization": f"Bearer {llm_settings.LITELLM_API_KEY}"},
+            timeout=10.0,
+        )
         self.default_model = llm_settings.LITELLM_MODEL
+        self._model_name_cache: dict[str, str] = {}
 
     async def generate(self, request: LLMRequestDto) -> LLMResponseDto:
         """Sends an LLM request through LiteLLM Proxy."""
@@ -67,6 +81,9 @@ class LLMAdapter(BaseLLMAdapter):
             raw_response = await self.client.chat.completions.with_raw_response.create(**params)
             response = raw_response.parse()
 
+            cost_usd = self._response_cost(raw_response.headers)
+            model = await self._resolve_model_name(raw_response.headers, response.model)
+
             if not response.choices:
                 raise LLMResponseError("LLM returned no completion choices.")
 
@@ -92,20 +109,22 @@ class LLMAdapter(BaseLLMAdapter):
                 getattr(usage, "completion_tokens_details", None) if usage else None
             )
 
+            reasoning_tokens = (
+                getattr(completion_details, "reasoning_tokens", None)
+                if completion_details
+                else None
+            )
+
             return LLMResponseDto(
                 content=content,
-                model=response.model,
-                finish_reason=choice.finish_reason,
+                model=model,
                 tool_calls=tool_calls or None,
+                finish_reason=choice.finish_reason,
                 prompt_tokens=usage.prompt_tokens if usage else None,
                 completion_tokens=usage.completion_tokens if usage else None,
-                reasoning_tokens=(
-                    getattr(completion_details, "reasoning_tokens", None)
-                    if completion_details
-                    else None
-                ),
+                reasoning_tokens=reasoning_tokens,
                 total_tokens=usage.total_tokens if usage else None,
-                cost_usd=self._response_cost(raw_response.headers),
+                cost_usd=cost_usd,
             )
 
         except LLMResponseError:
@@ -127,18 +146,70 @@ class LLMAdapter(BaseLLMAdapter):
         except Exception as error:
             raise LLMAdapterError(f"Unexpected LLM error: {error}") from error
 
+    async def _resolve_model_name(
+        self,
+        headers: httpx.Headers,
+        fallback_model: str,
+    ) -> str:
+        """Resolves the actual provider model using LiteLLM's deployment ID."""
+        deployment_id = headers.get(LITELLM_MODEL_ID_HEADER)
+
+        if not deployment_id:
+            return fallback_model
+
+        cached_model = self._model_name_cache.get(deployment_id)
+        if cached_model:
+            return cached_model
+
+        try:
+            response = await self.model_info_client.get(
+                "/model/info",
+                params={"litellm_model_id": deployment_id},
+            )
+            response.raise_for_status()
+            payload = response.json()
+
+        except (httpx.HTTPError, ValueError):
+            logger.warning(
+                "Could not resolve LiteLLM deployment model: %s",
+                deployment_id,
+                exc_info=True,
+            )
+            return fallback_model
+
+        for deployment in payload.get("data", []):
+            model_info = deployment.get("model_info") or {}
+            litellm_params = deployment.get("litellm_params") or {}
+
+            if model_info.get("id") == deployment_id:
+                actual_model = litellm_params.get("model")
+
+                if isinstance(actual_model, str) and actual_model:
+                    self._model_name_cache[deployment_id] = actual_model
+                    return actual_model
+
+        logger.warning(
+            "No model configuration found for LiteLLM deployment: %s",
+            deployment_id,
+        )
+        return fallback_model
+
     @staticmethod
-    def _response_cost(headers) -> float | None:
-        """Cost in USD from LiteLLM Proxy's response header; None if missing or invalid."""
+    def _response_cost(headers: httpx.Headers) -> float | None:
+        """Returns the response cost in USD, or None if unavailable."""
         value = headers.get(LITELLM_COST_HEADER)
+
         if value is None:
             return None
+
         try:
             cost = float(value)
-        except ValueError:
+        except (TypeError, ValueError):
             return None
+
         return cost if math.isfinite(cost) and cost >= 0 else None
 
     async def close(self) -> None:
-        """Closes the asynchronous HTTP client."""
+        """Closes the asynchronous HTTP clients."""
         await self.client.close()
+        await self.model_info_client.aclose()

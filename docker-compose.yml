@@ -53,6 +53,9 @@ services:
     container_name: albot-litellm
     restart: unless-stopped
 
+    env_file:
+      - .env
+
     command:
       - "--config"
       - "/app/config.yaml"
@@ -65,9 +68,7 @@ services:
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
-      CEREBRAS_API_KEY: ${CEREBRAS_API_KEY}
       GROQ_API_KEY: ${GROQ_API_KEY}
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
       DATABASE_URL: "postgresql://${LITELLM_DB_USER}:${LITELLM_DB_PASSWORD}@db:5432/${LITELLM_DB_NAME}"
 
     volumes:

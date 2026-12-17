@@ -20,7 +20,7 @@ Albot is a Turkish-speaking shopping advisor. The user describes a need. The age
 | Authentication and roles | Zitadel (JWT, role-based) | Implemented |
 | Web search | SearXNG | Partly (`SearxngAdapter` and the `web_search` tool are implemented and tested; no step calls them yet) |
 | Scraping | Crawl4AI | Planned (`src/adapters/crawl4ai/` holds only an empty `__init__.py`) |
-| LLM | LiteLLM proxy, aliases `albot-cheap` and `albot-strong` | Implemented (provider routing and fallbacks are configured in `docker/litellm/config.yaml`) |
+| LLM | LiteLLM proxy, aliases `albot-cheap` and `albot-strong` | Implemented (provider priority and router settings are in `docker/litellm/config.yaml`) |
 | Admin panel | Refine (separate frontend, talks to `/admin` endpoints) | Planned |
 | Dependencies and tasks | Poetry, Poe the Poet | Implemented |
 
@@ -206,14 +206,17 @@ The tool side exists separately: `internal/tool_box.py` has `ToolBox`, which loo
 - The code uses only two **aliases**:
   - `albot-cheap`: fast and cheap. Many small calls: understanding, extraction, validation.
   - `albot-strong`: ranking and tool use.
-- Which real model sits behind each alias, and the fallback chain, lives **only** in the LiteLLM config (`docker/litellm/config.yaml`). Changing a model must not change Python code.
-- `albot-cheap` uses Cerebras Qwen 3.8 27B, with Groq's same model and DeepSeek Flash as fallbacks.
-- `albot-strong` uses Groq GPT-OSS 120B, with Cerebras GPT-OSS 120B and DeepSeek Flash as fallbacks.
-- LiteLLM reads provider API keys from environment variables. The router uses `num_retries: 0`, `allowed_fails: 0` and a 60-second cooldown.
+- Which real model sits behind each alias, and the provider priority, lives **only** in the LiteLLM config (`docker/litellm/config.yaml`). Changing a model must not change Python code.
+- Providers are tried in `order` order (lower `order` wins):
+  - `albot-cheap`: 1. Gemini `gemini-3.5-flash-lite`, 2. Groq `gpt-oss-20b`, 3. Cloudflare `llama-3.1-8b-instruct`, 4. Z.ai `glm-4.5-flash`, 5. OpenRouter `gpt-oss-20b:free`.
+  - `albot-strong`: 1. Gemini `gemini-3.8-flash`, 2. Groq `gpt-oss-120b`, 3. NVIDIA NIM `mistral-large-3-675b-instruct-2512`, 4. Z.ai `glm-4.7-flash`, 5. OpenRouter `gpt-oss-120b:free`.
+- LiteLLM reads provider API keys from environment variables (`GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_API_KEY`, `ZAI_API_KEY`, `NVIDIA_NIM_API_KEY`, `OPENROUTER_API_KEY`).
+- Router settings: `routing_strategy: simple-shuffle`, `num_retries: 0`, `allowed_fails: 0`, `cooldown_time: 30` (seconds).
+- `general_settings` stores models in the `litellm` database (`store_model_in_db: true`) using `LITELLM_MASTER_KEY`.
 
-**Current state:** the active config has `albot-cheap` and `albot-strong`; `albot-default` and NVIDIA are no longer used by the current configuration. Each step picks the alias it passes to `LLMClient` (PLAN `albot-cheap`, RANK `albot-strong`); `LITELLM_MODEL` remains the adapter's default. `adapters/llm/llm_adapter.py` is an OpenAI-compatible client to the proxy.
+**Current state:** the active config has `albot-cheap` and `albot-strong`; the `albot-default` alias is gone. Each step picks the alias it passes to `LLMClient` (PLAN `albot-cheap`, RANK `albot-strong`); `LITELLM_MODEL` remains the adapter's default. `adapters/llm/llm_adapter.py` is an OpenAI-compatible client to the proxy.
 
-**Historical note:** earlier versions used one alias, `albot-default`, pointing to an NVIDIA NIM model. This describes the previous setup, not the current configuration.
+**Historical note:** earlier versions used one alias, `albot-default`, pointing to an NVIDIA NIM model. That alias is gone; NVIDIA NIM remains only as a fallback provider for `albot-strong`.
 
 ## 8. Module layout
 
