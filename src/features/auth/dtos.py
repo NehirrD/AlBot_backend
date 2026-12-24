@@ -7,6 +7,13 @@ from pydantic import BaseModel, ConfigDict
 # in the `Authorization: Bearer <JWT>` header.
 
 
+# What the frontend needs to start a login. Nothing here is secret.
+class AuthConfigResponse(BaseModel):
+    issuer: str
+    client_id: str
+    scope: str
+
+
 # logged in user:
 class CurrentUserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)

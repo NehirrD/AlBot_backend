@@ -221,3 +221,5 @@ __marimo__/
 # Albot
 docker-compose.override.yml
 .idea/
+# Zitadel IDs written by the zitadel_seed service
+.zitadel/

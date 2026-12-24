@@ -1,8 +1,13 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Real environment variables always win over these files; a later file wins over an earlier one.
+# The second file exists only on developer machines: the zitadel_seed compose service writes the
+# IDs of the local Zitadel there. See docs/auth-zitadel.md.
+ENV_FILES = (".env", ".zitadel/seed.env")
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILES, extra="ignore")
 
     ZITADEL_ISSUER: str
     ZITADEL_JWKS_URL: str
@@ -10,6 +15,10 @@ class Settings(BaseSettings):
     ZITADEL_PROJECT_ID: (
         str  # Tokenin aud kısmında bulunmalı - yoksa albot için üretilmemiş bri tokendir
     )
+
+    # Browser origins that may call the API. In `.env` write it as a JSON list:
+    # CORS_ORIGINS=["http://localhost:5173"]
+    CORS_ORIGINS: list[str] = ["http://localhost:5173"]
 
     database_url: str
     # DATABASE_URL: str

@@ -30,7 +30,7 @@ docker run -d --env-file albot.env albot-backend faststream run workers.agent_wo
 
 ## Environment variables
 
-All of them are required by all three commands, because they load the same settings (`src/core/config.py`). If one is missing, the process stops at startup and the error names it. (`DATABASE_URL` appears there in lower case.)
+All variables in this table are required by all three commands, because they load the same settings (`src/core/config.py`). If one is missing, the process stops at startup and the error names it. (`DATABASE_URL` appears there in lower case.)
 
 | Name | Purpose | Secret |
 |---|---|---|
@@ -47,6 +47,8 @@ All of them are required by all three commands, because they load the same setti
 | `ZITADEL_JWKS_URL` | Where the API downloads Zitadel's public keys | No |
 | `ZITADEL_CLIENT_ID` | Client ID used by the Swagger login | No |
 | `ZITADEL_PROJECT_ID` | Audience that login tokens must have | No |
+
+One variable is optional: `CORS_ORIGINS`, a JSON list of the browser origins that may call the API. The default is `["http://localhost:5173"]`, so set it to the frontend's real address on a server.
 
 The other variables in `.env.example` configure the development containers, not this image.
 

@@ -1,56 +1,105 @@
 model_list:
-  # albot-cheap: Cerebras primary
+  # timeout (seconds) applies to each attempt and measures silence from the provider.
+  # Without it one hanging provider blocks the whole run. The values are 1.5 to 5
+  # times the slowest normal answer we measured.
+  # albot-cheap: 1. Claude Haiku 5.5
   - model_name: albot-cheap
     litellm_params:
-      model: cerebras/qwen-3.8-27b
-      api_key: os.environ/CEREBRAS_API_KEY
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      # Claude Haiku 5.5 rejects any non-default temperature and we always send one,
+      # so drop it for this deployment only.
+      additional_drop_params: ["temperature"]
+      reasoning_effort: low
+      timeout: 20
+      order: 1
 
-  # albot-cheap: Groq fallback
-  - model_name: albot-cheap-groq
+  # albot-cheap: 2. Cloudflare GPT-OSS-20B
+  - model_name: albot-cheap
     litellm_params:
-      model: groq/qwen/qwen3.8-27b
-      api_key: os.environ/GROQ_API_KEY
+      model: cloudflare/@cf/openai/gpt-oss-20b
+      api_key: os.environ/CLOUDFLARE_API_KEY
+      timeout: 20
+      order: 2
 
-  # albot-cheap: DeepSeek last resort
-  - model_name: albot-cheap-deepseek
+  # albot-cheap: 3. Z.ai GLM-4.5-Flash
+  - model_name: albot-cheap
     litellm_params:
-      model: deepseek/deepseek-flash
-      api_key: os.environ/DEEPSEEK_API_KEY
-      # DeepSeek thinking mode requires reasoning_content in tool-call turns; disable it for standard OpenAI-compatible multi-turn tool calling.
+      model: zai/glm-4.5-flash
+      api_key: os.environ/ZAI_API_KEY
+      # LiteLLM does not list response_format as supported for zai and would reject
+      # our JSON-mode requests; Z.ai accepts it, so pass it through.
+      allowed_openai_params: ["response_format"]
+      # Thinking makes it several times slower and our prompts do not need it.
       extra_body:
         thinking:
           type: disabled
+      # LiteLLM always makes 3 attempts on zai (max_retries is ignored), so a hang
+      # costs about 3 x this value.
+      timeout: 12
+      order: 3
 
-  # albot-strong: Groq primary
+  # albot-cheap: 4. OpenRouter Nemotron 3.5 Super Free
+  - model_name: albot-cheap
+    litellm_params:
+      model: openrouter/nvidia/nemotron-3.5-super-vl:free
+      api_key: os.environ/OPENROUTER_API_KEY
+      # OpenRouter sends keep-alive bytes while the model works, so this only catches a
+      # dead connection, not a slow answer.
+      timeout: 45
+      # Last resort: never cooled down, so the alias always has something to try.
+      cooldown_time: 0
+      order: 4
+
+  # albot-strong: 1. Claude Haiku 5.5
   - model_name: albot-strong
     litellm_params:
-      model: groq/openai/gpt-oss-120b
-      api_key: os.environ/GROQ_API_KEY
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      # Drop temperature (see albot-cheap above).
+      additional_drop_params: ["temperature"]
+      reasoning_effort: low
+      timeout: 20
+      order: 1
 
-  # albot-strong: Cerebras fallback
-  - model_name: albot-strong-cerebras
+  # albot-strong: 2. Cloudflare GPT-OSS-120B
+  - model_name: albot-strong
     litellm_params:
-      model: cerebras/gpt-oss-120b
-      api_key: os.environ/CEREBRAS_API_KEY
+      model: cloudflare/@cf/openai/gpt-oss-120b
+      api_key: os.environ/CLOUDFLARE_API_KEY
+      timeout: 20
+      order: 2
 
-  # albot-strong: DeepSeek last resort
-  - model_name: albot-strong-deepseek
+  # albot-strong: 3. Z.ai GLM-4.5-Flash
+  - model_name: albot-strong
     litellm_params:
-      model: deepseek/deepseek-flash
-      api_key: os.environ/DEEPSEEK_API_KEY
+      model: zai/glm-4.5-flash
+      api_key: os.environ/ZAI_API_KEY
+      # JSON mode, thinking and timeout: see albot-cheap above.
+      allowed_openai_params: ["response_format"]
       extra_body:
         thinking:
           type: disabled
+      timeout: 12
+      order: 3
+
+  # albot-strong: 4. OpenRouter Nemotron 3.5 Super Free
+  - model_name: albot-strong
+    litellm_params:
+      model: openrouter/nvidia/nemotron-3.5-super-vl:free
+      api_key: os.environ/OPENROUTER_API_KEY
+      timeout: 45
+      cooldown_time: 0
+      order: 4
 
 router_settings:
+  routing_strategy: simple-shuffle
   num_retries: 0
   allowed_fails: 0
-  cooldown_time: 60
-  fallbacks:
-    - {"albot-cheap": ["albot-cheap-groq", "albot-cheap-deepseek"]}
-    - {"albot-strong": ["albot-strong-cerebras", "albot-strong-deepseek"]}
+  cooldown_time: 30
 
 general_settings:
+  return_raw_model_name: true
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
   store_model_in_db: true
