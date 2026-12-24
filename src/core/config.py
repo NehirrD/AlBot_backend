@@ -16,6 +16,10 @@ class Settings(BaseSettings):
 
     SEARXNG_URL: str = "http://searxng:8080"
 
+    # The defaults match the crawl4ai service in docker-compose.yml (local use only).
+    CRAWL4AI_URL: str = "http://crawl4ai:11235"
+    CRAWL4AI_API_TOKEN: str = "albot_local_crawl4ai_token"
+
     # The default matches the rabbitmq service in docker-compose.yml.
     RABBITMQ_URL: str = "amqp://albot:albot_local_pw@rabbitmq:5672/"
 

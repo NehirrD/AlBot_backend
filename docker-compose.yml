@@ -10,6 +10,8 @@ x-backend: &backend
     RABBITMQ_URL: "amqp://${RABBITMQ_USER:-albot}:${RABBITMQ_PASSWORD:-albot_local_pw}@rabbitmq:5672/"
     REDIS_URL: redis://redis:6379/0
     SEARXNG_URL: http://searxng:8080
+    CRAWL4AI_URL: http://crawl4ai:11235
+    CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-albot_local_crawl4ai_token}
     LITELLM_PROXY_URL: http://litellm:4000
     LITELLM_API_KEY: ${LITELLM_API_KEY:-}
     LITELLM_MODEL: ${LITELLM_MODEL:-albot-cheap}
@@ -131,16 +133,22 @@ services:
 
 
   crawl4ai:
-    image: unclecode/crawl4ai:latest
+    image: unclecode/crawl4ai:0.9.6
+    environment:
+      # Without a token Crawl4AI listens only on its own loopback and no other
+      # container can reach it. The default is for local use only.
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-albot_local_crawl4ai_token}
     ports:
-      - "${CRAWL4AI_PORT:-11235}:11235"
+      - "127.0.0.1:${CRAWL4AI_PORT:-11235}:11235"
     shm_size: 1gb
     deploy:
       resources:
         limits:
           memory: 4g
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:11235/health"]
+      # Uses the container's network address, not localhost: localhost also answers
+      # when the other containers cannot connect.
+      test: ["CMD-SHELL", "curl -f http://$$(hostname):11235/health"]
       interval: 30s
       timeout: 10s
       retries: 3
