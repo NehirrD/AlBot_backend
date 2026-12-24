@@ -55,6 +55,9 @@ services:
   agent_worker:
     <<: *backend
     command: faststream run workers.agent_worker:app
+    # Longer than GRACEFUL_TIMEOUT_SECONDS (30 s, core/rabbitmq.py), or Docker kills the worker
+    # while it still waits for its run. The default is only 10 s.
+    stop_grace_period: 45s
     deploy:
       replicas: 2
     depends_on:

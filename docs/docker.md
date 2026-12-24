@@ -15,7 +15,7 @@ docker build -t albot-backend .
 | Process | Command | Notes |
 |---|---|---|
 | API | `uvicorn main:app --host 0.0.0.0 --port 8000` | The image's default command. Listens on port 8000. |
-| Worker | `faststream run workers.agent_worker:app` | Opens no port. Each replica handles one run at a time; add replicas for more. |
+| Worker | `faststream run workers.agent_worker:app` | Opens no port. Each replica handles one run at a time; add replicas for more. Set the stop timeout to 45 seconds (`docker run --stop-timeout 45`): the worker waits up to 30 seconds for its run, and Docker's default kills it after 10. |
 | Migrations | `alembic upgrade head` | Run once per release, before the new API and worker start. Nothing runs it automatically. |
 
 Example with the variables in a file on the server:
@@ -23,7 +23,7 @@ Example with the variables in a file on the server:
 ```
 docker run --rm --env-file albot.env albot-backend alembic upgrade head
 docker run -d --env-file albot.env -p 8000:8000 albot-backend
-docker run -d --env-file albot.env albot-backend faststream run workers.agent_worker:app
+docker run -d --stop-timeout 45 --env-file albot.env albot-backend faststream run workers.agent_worker:app
 ```
 
 `docker run --env-file` keeps quotes as part of the value, so write values without quotes. On a platform such as Coolify, enter the variables in its settings instead.
