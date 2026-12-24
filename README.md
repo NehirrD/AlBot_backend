@@ -2,14 +2,17 @@
 
 AlBot helps people find the right product. The user writes a request, for example "I want an affordable laptop for rendering". The system finds the minimum requirements for that job, searches the web, collects many products, and recommends the best 3-5.
 
-**Status: early development.** Login with Zitadel and role checks (user and admin) are working. The search agent exists as a skeleton: a state machine (PLAN, COLLECT, VALIDATE, RANK) that runs with a fake LLM and fake product data. The real LLM, web search, crawler, queue and database writes are not built yet.
+**Status: early development.** Login with Zitadel and role checks (user and admin) are working. The search agent is a state machine (PLAN, COLLECT, VALIDATE, RANK). Runs go through a RabbitMQ queue to background workers, use a real LLM and are stored in PostgreSQL; a run whose worker crashes is continued by another worker. The product data is still fake: web search and the crawler are not connected to the steps yet.
 
 ## Tech stack
 
 - API: FastAPI
 - Database: PostgreSQL (SQLAlchemy, Alembic)
 - Login and roles: Zitadel (JWT)
-- Later: RabbitMQ, Redis, SearXNG, Crawl4AI, LLM
+- Queue and workers: RabbitMQ (FastStream)
+- Live progress: Redis + SSE
+- LLM: LiteLLM proxy
+- Later: SearXNG, Crawl4AI
 
 More details are in `docs/architecture.md` and `docs/database.md`.
 
@@ -70,6 +73,22 @@ Open http://localhost:8000/docs, click **Authorize**, and log in.
 To check your login, call `GET /me`. It returns your user id and roles. `GET /admin-only` works only for admins (others get 403).
 
 To test two users at the same time, use a normal browser window for one user and a private window for the other.
+
+### 5. Update the database and run a worker
+
+After every `git pull` that adds a migration:
+
+```
+poetry run alembic upgrade head
+```
+
+`POST /agent/runs` only queues a run. A worker executes it:
+
+```
+docker compose up -d agent_worker
+```
+
+Several workers can run at once. How they share the work, and what happens when one crashes, is explained in `docs/architecture.md`, "Lost runs".
 
 ## Try the agent skeleton
 

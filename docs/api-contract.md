@@ -43,6 +43,7 @@ All endpoints use the same error body:
 | `401` | Token missing, expired or invalid. |
 | `403` | Token is valid but the role is not allowed (e.g. a `user` calling an admin endpoint). |
 | `404` | The resource does not exist **or belongs to another user**. |
+| `409` | The request does not fit the current state, e.g. resuming a run that is still running. |
 | `422` | The request body is invalid, or the ingress pipeline rejected the message. |
 
 ### Ownership
@@ -91,7 +92,7 @@ Other example reasons: banned content, daily quota reached, budget exceeded, sus
 
 | Status | Meaning |
 |---|---|
-| `202` | Run created and queued. |
+| `202` | Run created and queued. If the queue is down for a moment, the run starts a few minutes later by itself. |
 | `401` / `403` | See section 1. |
 | `404` | `session_id` given but not found or not yours. |
 | `422` | Invalid body, or rejected by the ingress pipeline. |
@@ -191,6 +192,18 @@ Call this after the SSE `result` event, or any time later (e.g. when the user re
 - If the run `failed`, `status` is `"failed"` and `recommendations` is `[]`.
 
 Status codes: `200`, `401`, `404`.
+
+### `POST /api/runs/{run_id}/resume`: try a failed run again
+
+**Auth:** Bearer JWT. Owner only. No request body.
+
+Puts a failed run back in the queue. A worker continues it from the step that failed. Like `POST /api/runs`, it does not wait for the run: the response is `202` with the same body (`run_id`, `session_id`, `status: "queued"`). Next step for the client: open `GET /api/runs/{run_id}/events` again.
+
+| Status | Meaning |
+|---|---|
+| `202` | Queued again. |
+| `401` / `404` | See section 1. |
+| `409` | The run is queued, running or already completed. |
 
 ## 5. `GET /api/runs/{run_id}/events`: live progress (SSE)
 
