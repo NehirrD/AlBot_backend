@@ -17,6 +17,8 @@ from uuid import UUID
 # Journal kinds the orchestrator writes when a run ends. Their SSE events close the stream.
 RUN_COMPLETED = "run_completed"
 RUN_FAILED = "run_failed"
+# Written when the user restarts a failed run.
+RUN_RESUMED = "run_resumed"
 
 # SSE event names (docs/api-contract.md, section 5).
 PROGRESS = "progress"

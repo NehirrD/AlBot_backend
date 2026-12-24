@@ -5,6 +5,7 @@ API side:    ownership check -> subscribe -> replay -> live, as SSE frames.
 """
 
 import asyncio
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 import pytest
@@ -237,44 +238,23 @@ def test_step_emits_progress_before_it_finishes():
     assert log.index(f"journal:{seq}") < log.index(f"publish:{seq}")
 
 
-class ResumeRepository(FakeRepository):
-    """FakeRepository that records checkpoints like JournalRepository does."""
-
-    def __init__(self):
-        super().__init__()
-        self.checkpoints: list[dict] = []
-
-    async def save_checkpoint(self, dossier: ContextDossier, **values) -> None:
-        for event in dossier.events[dossier.saved :]:
-            self.log.append(f"journal:{event['seq']}")
-        kinds = [e["kind"] for e in dossier.events[dossier.saved :]]
-        self.checkpoints.append({"kinds": kinds, **values})
-        dossier.saved = len(dossier.events)
-
-    async def save_recommendations(self, run_id, recs: list[dict]) -> None:
-        pass
-
-
-def test_resume_writes_run_resumed_through_egress_journal_and_redis():
-    repository = ResumeRepository()
-    run_id = repository.add_run(status=RunStatus.FAILED)
-    bus = FakeProgressBus(log=repository.log)
-    orchestrator = Orchestrator(
-        registration.build_steps(),
-        StepContext(llm=FakeLLM(), dataset=FakeDataset()),
-        repository,
-        RunOutput(registration.build_egress_pipeline(), bus),
+def test_event_that_was_never_published_is_read_from_the_journal_when_redis_is_quiet():
+    # The worker died after it saved "run_failed" and before it published it.
+    repository = FakeRepository()
+    run_id = repository.add_run(
+        status=RunStatus.RUNNING, journal=[journal_row(1, "step_finished", "plan bitti")]
     )
-    facade = make_facade(repository=repository, orchestrator=orchestrator, progress_bus=bus)
 
-    result = asyncio.run(facade.resume_run(run_id, "u1"))
+    class QuietBus(FakeProgressBus):
+        @asynccontextmanager
+        async def subscribe(self, run_id):
+            async def listen():
+                repository.journal[run_id].append(journal_row(2, "run_failed"))
+                while True:
+                    yield None
 
-    assert result["final_step"] == Step.DONE
-    first = repository.checkpoints[0]
-    assert first["kinds"] == ["run_resumed"]
-    assert first["status"] == RunStatus.RUNNING  # this save also clears last_error / finished_at
-    resumed = bus.published[0][1]
-    assert resumed["event"] == "progress"
-    assert resumed["data"]["message"] == "Arama yeniden başlatıldı."
-    log = repository.log
-    assert log.index(f"journal:{resumed['seq']}") < log.index(f"publish:{resumed['seq']}")
+            yield listen()
+
+    events = stream(make_facade(repository=repository, progress_bus=QuietBus()), run_id)
+
+    assert [e and e["event"] for e in events] == ["progress", None, "failed"]

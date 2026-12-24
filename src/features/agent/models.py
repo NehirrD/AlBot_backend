@@ -94,10 +94,12 @@ class AgentRun(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Claim/lease (see AgentRepository.claim_run): which worker runs this run
-    # and until when its claim is valid. Both are NULL until a worker claims the run.
+    # Claim/lease (see docs/architecture.md, "Lost runs"). claimed_by: the worker attempt that
+    # owns the run, NULL while queued. lease_until: when it passes, the sweep publishes the run
+    # again; NULL (run-demo) = never. attempt_count: how many times the run was claimed.
     claimed_by: Mapped[str | None] = mapped_column(String)
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempt_count: Mapped[int] = mapped_column(Integer, server_default=text("0"), nullable=False)
 
 
 class Recommendation(Base):

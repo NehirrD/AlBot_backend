@@ -1,5 +1,3 @@
-import logging
-from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 
 from features.agent.internal.context_dossier import ContextDossier
@@ -8,12 +6,11 @@ from features.agent.internal.gateways import StepContext
 from features.agent.internal.llm_client import LLMCallFailed, LLMCallMetrics
 from features.agent.internal.policy import RunPolicy
 from features.agent.internal.progress import DEFAULT_FAILED_REASON, RUN_COMPLETED, RUN_FAILED
+from features.agent.internal.repository import CheckpointError
 from features.agent.internal.run_output import RunOutput
 from features.agent.internal.run_state import RunState
 from features.agent.models import RunStatus
 from features.agent.steps.base import BaseStep
-
-logger = logging.getLogger(__name__)
 
 
 class Orchestrator:
@@ -39,19 +36,27 @@ class Orchestrator:
         status: RunStatus | None = None,
         error: str | None = None,
         finished: bool = False,
+        recommendations: list[dict] | None = None,
     ) -> None:
         if self.repository is None:
             return
         new_events = dossier.events[dossier.saved :]
         if self.output is not None:
             await self.output.check_events(new_events)
-        await self.repository.save_checkpoint(
-            dossier,
-            current_step=step.value if step else None,
-            status=status,
-            last_error=error,
-            finished=finished,
-        )
+        try:
+            await self.repository.save_checkpoint(
+                dossier,
+                current_step=step.value if step else None,
+                status=status,
+                last_error=error,
+                finished=finished,
+                recommendations=recommendations,
+            )
+        except CheckpointError:
+            raise
+        except Exception as e:
+            # Lets run() tell a database problem (try again later) from a failed step.
+            raise CheckpointError("could not save the checkpoint") from e
         if self.output is not None:
             await self.output.publish(dossier.run_id, new_events)
 
@@ -95,8 +100,14 @@ class Orchestrator:
         state.round += 1
         return nxt
 
-    async def _finish(self, dossier: ContextDossier, final: Step, error: str | None = None) -> Step:
-        """Writes the terminal event and finishes the run.
+    async def _finish(
+        self,
+        dossier: ContextDossier,
+        final: Step,
+        error: str | None = None,
+        recommendations: list[dict] | None = None,
+    ) -> Step:
+        """Writes the terminal event (and the recommendations) and finishes the run.
         A failure is kept in status; current_step is not overwritten.
         """
         done = final == Step.DONE
@@ -118,21 +129,15 @@ class Orchestrator:
             status=RunStatus.COMPLETED if done else RunStatus.FAILED,
             error=error,
             finished=True,
+            recommendations=recommendations,
         )
         return final
 
-    async def run(
-        self,
-        context_dossier: ContextDossier,
-        start: Step | None = None,
-        after_step: Callable[[], Awaitable[bool]] | None = None,
-    ) -> Step | None:
+    async def run(self, context_dossier: ContextDossier, start: Step | None = None) -> Step:
         """Runs the steps until DONE or FAILED and returns the final step.
 
-        ``after_step`` is awaited after every saved step (the worker renews its lease
-        there). If it returns False, another worker owns the run now: the loop stops
-        without marking the run failed and without writing more checkpoints, and
-        None is returned.
+        Raises CheckpointError when the database could not be written: the run is not
+        marked failed then, because it can continue from its last checkpoint.
         """
         if not context_dossier.events:
             context_dossier.add("user_message", "user", summary=context_dossier.user_query)
@@ -172,40 +177,34 @@ class Orchestrator:
                 context_dossier.state.current_step = nxt
                 # step_finished + snapshot + current_step=nxt in one commit
                 await self._save(context_dossier, step=nxt)
+            except CheckpointError:
+                raise
             except Exception as e:
                 if isinstance(e, LLMCallFailed):
                     self._record_llm_calls(context_dossier, current, e.calls)
                 context_dossier.add("error", "orchestrator", current, summary=str(e))
                 return await self._finish(context_dossier, Step.FAILED, error=str(e))
-            # The step is finished and saved -> renew the lease.
-            if after_step is not None and not await after_step():
-                logger.warning(
-                    "run=%s lease lost after step=%s, another worker owns it now; stopping",
-                    context_dossier.run_id,
-                    current.value,
-                )
-                return None
             current = nxt
 
+        recs = None
         if current == Step.DONE and self.repository is not None:
             try:
                 recs = await self._final_recommendations(context_dossier.state)
                 if self.output is not None:
                     recs = await self.output.check_recommendations(recs)
-                await self.repository.save_recommendations(context_dossier.run_id, recs)
             except Exception as e:
                 context_dossier.add(
                     "error",
                     "orchestrator",
                     Step.RANK,
-                    summary=f"saving recommendations failed: {e}",
+                    summary=f"preparing recommendations failed: {e}",
                 )
                 return await self._finish(context_dossier, Step.FAILED, error=str(e))
 
-        return await self._finish(context_dossier, current)
+        return await self._finish(context_dossier, current, recommendations=recs)
 
     async def _final_recommendations(self, state: RunState) -> list[dict]:
-        """Turns the snapshot ids into products (save_recommendations needs full products)."""
+        """Turns the snapshot ids into products (the repository needs full products)."""
         products = {
             str(p["id"]): p
             for p in await self.ctx.dataset.get_many(

@@ -1,17 +1,21 @@
 import asyncio
 from contextlib import asynccontextmanager
 from decimal import Decimal
+from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
+
 from features.agent.internal.context_dossier import ContextDossier
-from features.agent.internal.repository import AgentRepository
+from features.agent.internal.repository import AgentRepository, ClaimLostError
 from features.agent.models import ContextLog
 
 
 class FakeSession:
     """Records the rows and statements of one save_checkpoint transaction."""
 
-    def __init__(self):
+    def __init__(self, owned: bool = True):
+        self.owned = owned  # False: the UPDATE of the run row matches nothing
         self.rows = []
         self.statements = []
         self.transactions = 0
@@ -21,6 +25,7 @@ class FakeSession:
 
     async def execute(self, statement):
         self.statements.append(statement)
+        return SimpleNamespace(scalar_one_or_none=lambda: "run id" if self.owned else None)
 
     @asynccontextmanager
     async def begin(self):
@@ -216,3 +221,18 @@ def test_llm_call_model_longer_than_the_column_is_cut(monkeypatch):
 
     assert row.model == long_model[:64]
     assert row.data["model"] == long_model  # the journal data keeps the full name
+
+
+def test_checkpoint_of_a_lost_claim_writes_nothing(monkeypatch):
+    dossier = make_dossier([{"kind": "step_finished"}])
+    dossier.claim_id = "host-a:1:old-attempt"
+    session = FakeSession(owned=False)
+
+    with pytest.raises(ClaimLostError):
+        run_checkpoint(monkeypatch, dossier, session)
+
+    assert session.rows == [] and session.transactions == 0
+    [statement] = session.statements
+    where = str(statement.whereclause)
+    assert "claimed_by" in where and "status" in where
+    assert dossier.saved == 0

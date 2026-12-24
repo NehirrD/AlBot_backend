@@ -14,6 +14,7 @@ from features.agent.internal.prompts import (
     RANK_SYSTEM_PROMPT,
     REPLAN_SYSTEM_PROMPT,
 )
+from features.agent.internal.repository import CheckpointError, ClaimLostError
 from features.agent.internal.run_state import RunState
 from features.agent.steps.collect import CollectStep
 from features.agent.steps.plan import PlanStep
@@ -162,7 +163,14 @@ class FakeRepository:
         self.checkpoints: list[dict] = []
 
     async def save_checkpoint(
-        self, dossier, *, current_step=None, status=None, last_error=None, finished=False
+        self,
+        dossier,
+        *,
+        current_step=None,
+        status=None,
+        last_error=None,
+        finished=False,
+        recommendations=None,
     ):
         self.checkpoints.append(
             {
@@ -171,12 +179,10 @@ class FakeRepository:
                 "status": status,
                 "last_error": last_error,
                 "snapshot_step": dossier.state.current_step,
+                "recommendations": recommendations,
             }
         )
         dossier.saved = len(dossier.events)
-
-    async def save_recommendations(self, run_id, recs):
-        pass
 
 
 def _orchestrator_with(repo, llm) -> Orchestrator:
@@ -208,16 +214,15 @@ def test_step_finish_advances_current_step_in_same_checkpoint():
     assert plan_done["current_step"] == "collect"
 
 
-def test_after_step_callback_runs_once_per_finished_step():
-    calls = []
+def test_recommendations_are_saved_together_with_the_completed_status():
+    repo = FakeRepository()
 
-    async def renew():
-        calls.append(1)
-        return True
+    asyncio.run(_orchestrator_with(repo, FakeLLM()).run(_dossier()))
 
-    asyncio.run(_orchestrator().run(_dossier(), after_step=renew))
-
-    assert len(calls) == 4  # plan, collect, validate, rank
+    [last] = [c for c in repo.checkpoints if c["recommendations"] is not None]
+    assert last is repo.checkpoints[-1]
+    assert last["status"].value == "completed" and last["events"] == ["run_completed"]
+    assert len(last["recommendations"]) == 2
 
 
 class LoopingValidateStep(ValidateStep):
@@ -342,22 +347,24 @@ def test_missing_step_fails_the_run_with_a_clear_error():
     assert last["events"] == ["decision", "run_failed"]
 
 
-def test_lost_lease_stops_the_run_without_failing_it():
-    repo = FakeRepository()
-    dossier = _dossier()
+@pytest.mark.parametrize("error", [ConnectionError("db down"), ClaimLostError("not ours")])
+def test_a_checkpoint_error_stops_the_run_without_failing_it(error):
+    """The run can continue later from its last checkpoint, so it must not be marked failed."""
 
-    async def renew():
-        return False  # another worker took the run over after PLAN
+    class BrokenRepository(FakeRepository):
+        async def save_checkpoint(self, dossier, **values):
+            if len(self.checkpoints) == 3:  # inside the PLAN step
+                raise error
+            await super().save_checkpoint(dossier, **values)
 
-    final = asyncio.run(_orchestrator_with(repo, FakeLLM()).run(dossier, after_step=renew))
+    repo = BrokenRepository()
 
-    assert final is None
-    started = [e["step"] for e in dossier.events if e["kind"] == "step_started"]
-    assert started == ["plan"]
+    with pytest.raises(CheckpointError) as raised:
+        asyncio.run(_orchestrator_with(repo, FakeLLM()).run(_dossier()))
+
+    assert isinstance(raised.value, ClaimLostError) == isinstance(error, ClaimLostError)
+    assert len(repo.checkpoints) == 3
     assert all(c["status"] is None or c["status"].value == "running" for c in repo.checkpoints)
-    assert "run_failed" not in [e["kind"] for e in dossier.events]
-    # nothing is left unsaved: the last checkpoint was the one before the lease check
-    assert repo.checkpoints[-1]["events"] == ["llm_call", "step_finished"]
 
 
 def test_each_llm_call_is_journaled_in_the_step_checkpoint():
