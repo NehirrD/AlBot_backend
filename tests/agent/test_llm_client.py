@@ -212,6 +212,62 @@ def test_ask_json_retries_validation_errors_and_preserves_each_call(first_conten
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize(
+    ("content", "expected_answer"),
+    [
+        pytest.param('```json\n{"answer":"ok"}\n```', "ok", id="json-fence"),
+        pytest.param('\n```\n{"answer":"ok"}\n```\n', "ok", id="bare-fence"),
+        pytest.param('{"answer":"ok"}', "ok", id="plain-json"),
+        pytest.param(
+            '{"answer":"use ```json {} ``` here"}',
+            "use ```json {} ``` here",
+            id="backticks-in-string",
+        ),
+        pytest.param(
+            '```json\n{"answer":"use ```x``` here"}\n```',
+            "use ```x``` here",
+            id="fence-around-backticks-in-string",
+        ),
+    ],
+)
+def test_ask_json_strips_only_a_fence_wrapping_the_whole_response(content, expected_answer):
+    class ExampleSchema(BaseModel):
+        answer: str
+
+    async def scenario():
+        adapter = FakeLLMAdapter(LLMResponseDto(content=content, model="m"))
+        result = await LLMClient(adapter).ask_json("albot-cheap", "system", "user", ExampleSchema)
+
+        assert result.value == ExampleSchema(answer=expected_answer)
+        assert len(result.calls) == 1
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param("```json\nnot JSON\n```", id="invalid-content-in-fence"),
+        pytest.param('Here you go:\n```json\n{"answer":"ok"}\n```', id="text-around-fence"),
+    ],
+)
+def test_ask_json_still_retries_and_fails_when_stripping_does_not_yield_json(content):
+    class ExampleSchema(BaseModel):
+        answer: str
+
+    async def scenario():
+        response = LLMResponseDto(content=content, model="m")
+        adapter = FakeLLMAdapter([response, response])
+
+        with pytest.raises(LLMValidationError, match="after 2 attempts") as raised:
+            await LLMClient(adapter).ask_json("albot-cheap", "system", "user", ExampleSchema)
+
+        assert "json_invalid" in adapter.requests[1].messages[1].content
+        assert len(raised.value.calls) == 2
+
+    asyncio.run(scenario())
+
+
 def test_ask_json_raises_with_both_attempts_telemetry_after_two_invalid_responses():
     class ExampleSchema(BaseModel):
         answer: str
