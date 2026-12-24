@@ -508,7 +508,7 @@ def test_real_sdk_response_maps_model_reasoning_tokens_and_cost():
             "id": "chatcmpl-1",
             "object": "chat.completion",
             "created": 1,
-            "model": "groq/openai/gpt-oss-120b",
+            "model": "cloudflare/@cf/openai/gpt-oss-120b",
             "choices": [
                 {
                     "index": 0,
@@ -544,7 +544,7 @@ def test_real_sdk_response_maps_model_reasoning_tokens_and_cost():
             await adapter.close()
 
         assert response.content == "ok"
-        assert response.model == "groq/openai/gpt-oss-120b"
+        assert response.model == "cloudflare/@cf/openai/gpt-oss-120b"
         assert response.reasoning_tokens == 7
         assert response.cost_usd == 0.00042
 
