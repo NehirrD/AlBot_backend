@@ -13,6 +13,8 @@ class ContextDossier:
     state: RunState = field(default_factory=RunState)  # snapshot
     events: list[dict] = field(default_factory=list)  # context_log
     saved: int = 0  # number of events already written to the DB
+    # agent_runs.claimed_by of the worker attempt that runs this; None = no claim (run-demo)
+    claim_id: str | None = None
 
     @property
     def round(self) -> int:

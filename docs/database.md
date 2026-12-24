@@ -125,7 +125,7 @@ Individual messages in a chat.
 ## 6. Agent
 
 ### `agent_runs`
-The **checkpoint** of one agent run (one user message, one full pass of the agent). If a worker crashes, another worker reads this row and continues from the saved step.
+The **checkpoint** of one agent run (one user message, one full pass of the agent). If a worker crashes, another worker reads this row and continues from the saved step (see `architecture.md`, "Lost runs").
 
 | Column | Purpose |
 |---|---|
@@ -138,7 +138,9 @@ The **checkpoint** of one agent run (one user message, one full pass of the agen
 | `tool_call_count` | How many tools were called (max 8) |
 | `cost_usd` | LLM cost spent on this run |
 | `last_error` | Last error message |
-| `claimed_by` / `lease_until` | Which worker runs this run and until when its claim is valid |
+| `claimed_by` | Which worker attempt owns the run (`host:pid:random`). Empty while queued |
+| `lease_until` | When this time passes, the run counts as lost and the sweep publishes it again. While running it is renewed every 20 seconds. Empty for `/agent/run-demo` runs, which are never swept |
+| `attempt_count` | How many times a worker claimed the run. After 3 attempts the run is failed (it then shows 4). `resume` sets it back to 0 |
 | `started_at` / `finished_at` | When the run started and ended |
 
 `current_step` is *where* the run is; `status` is *how* it is doing. For example, a run asking the user a question is in `plan` with status `waiting_user`.

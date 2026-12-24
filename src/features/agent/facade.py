@@ -6,9 +6,12 @@ turns them into status codes and ``workers/agent_worker.py`` turns them into
 ack / reject decisions. Build it with ``registration.build_agent_facade()``.
 """
 
+import asyncio
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
+from time import monotonic
 from typing import TYPE_CHECKING
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from core.exceptions import ConflictError, NotFoundError, ValidationError
 from features.agent.dtos import RecommendationResponse, RunResponse, RunResultResponse
@@ -16,7 +19,8 @@ from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.orchestrator import Orchestrator
 from features.agent.internal.progress import replay_then_live, to_public_event
-from features.agent.internal.repository import AgentRepository
+from features.agent.internal.repository import AgentRepository, ClaimLostError
+from features.agent.internal.run_output import RunOutput
 from features.agent.internal.session_setup import ensure_session
 from features.agent.models import AgentRun, ContextLog, RunStatus
 from features.agent.pipelines.base import GuardPayload
@@ -28,10 +32,18 @@ if TYPE_CHECKING:
     from core.rabbitmq import RunPublisher
     from features.auth.dependencies import CurrentUser
 
-# How long a worker's claim on a run is valid. The worker renews it after every
-# finished step, so it only has to cover the longest single step. If the worker
-# dies, another worker may take the run over after this time.
-LEASE_SECONDS = 5 * 60
+logger = logging.getLogger(__name__)
+
+# How long a worker's claim on a run is valid. The worker renews it every
+# HEARTBEAT_SECONDS while it works, however long a step takes. If the worker dies,
+# the sweep gives the run to another worker after this time.
+LEASE_SECONDS = 90
+HEARTBEAT_SECONDS = 20
+# How long a published run may wait for a worker before the sweep publishes it again.
+# Long, because a busy queue is normal and every extra message is a duplicate.
+QUEUE_SECONDS = 5 * 60
+# A run that was claimed this often without finishing is marked failed.
+MAX_ATTEMPTS = 3
 
 # A run in one of these states will not write any more events.
 FINISHED_STATUSES = {RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED}
@@ -62,6 +74,8 @@ class AgentFacade:
         self.session_setup = session_setup
         # Redis pub/sub (RedisProgressBus) used by the SSE endpoint to follow a run live.
         self.progress_bus = progress_bus
+        # Publishes the events the facade writes itself (failed, resumed).
+        self.output = RunOutput(egress, progress_bus)
 
     async def _check_message(self, message: str, user_sub: str) -> str:
         """Runs the ingress pipeline.
@@ -85,57 +99,105 @@ class AgentFacade:
         """
         text = await self._check_message(message, user.sub)
         session_id = await self.session_setup(user.sub, user.email, session_id)
-        run_id = await self.repository.create_queued_run(session_id, text)
+        run_id = await self.repository.create_queued_run(session_id, text, QUEUE_SECONDS)
+        await self._publish(run_id)
+        return {"run_id": run_id, "session_id": session_id, "status": RunStatus.QUEUED.value}
+
+    async def _publish(self, run_id: UUID) -> None:
+        """Publishes a queued run. If RabbitMQ is down the run stays queued for the sweep."""
         try:
             await self.publisher.publish(run_id)
-        except Exception as e:
-            # The row exists but no worker will ever see it. Mark it failed so it
-            # does not look "queued" forever, then let the API return 500.
-            # (A transactional outbox would close this gap fully; not needed yet.)
-            await self.repository.fail_run(run_id, f"could not queue run: {e}")
-            raise
-        return {"run_id": run_id, "session_id": session_id, "status": RunStatus.QUEUED.value}
+        except Exception:
+            logger.exception("run=%s could not be published, the sweep will do it", run_id)
+            await self.repository.release_claim(run_id, None)
 
     async def execute_run(self, run_id: UUID, worker_id: str) -> Step | None:
         """Claims a queued run and runs it to the end. Called by the queue worker.
 
-        Returns the final step, or None when the run was not claimed (another
-        worker holds a valid lease, or the run already finished). Raises
-        NotFoundError when the run does not exist; that error is permanent.
-        Any other exception is treated as transient by the worker; before it
-        propagates, our lease is released so a redelivery can claim the run.
+        Returns the final step, or None when this worker does not own the run (another
+        worker holds a valid lease or took the run over, or the run already finished).
+        Raises NotFoundError when the run does not exist; that error is permanent.
+        Any other exception is transient; our lease is released before it propagates,
+        so the sweep publishes the run again.
         """
-        claimed = await self.repository.claim_run(run_id, worker_id, LEASE_SECONDS)
-        if not claimed:
+        # Unique per attempt: the same worker may lose a run and claim it again later.
+        claim_id = f"{worker_id}:{uuid4()}"
+        attempt = await self.repository.claim_run(run_id, claim_id, LEASE_SECONDS)
+        if attempt is None:
             if await self.repository.get_run(run_id) is None:
                 raise NotFoundError(f"Run {run_id} not found")
             return None
+        if attempt > MAX_ATTEMPTS:
+            await self.mark_run_failed(run_id, f"gave up after {MAX_ATTEMPTS} attempts")
+            return Step.FAILED
         try:
-            _, final = await self._run_from_database(
-                run_id,
-                after_step=lambda: self.repository.renew_lease(run_id, worker_id, LEASE_SECONDS),
-            )
-            return final
-        except Exception:
-            await self.repository.release_claim(run_id, worker_id)
+            return await self._run_with_heartbeat(run_id, claim_id)
+        except ClaimLostError:
+            logger.warning("run=%s claim lost, stopping", run_id)
+            return None
+        except (Exception, asyncio.CancelledError):  # cancelled = the worker is shutting down
+            await self.repository.release_claim(run_id, claim_id)
             raise
 
-    async def mark_run_failed(self, run_id: UUID, reason: str) -> bool:
-        """Marks a run failed unless it already finished. True = the run was changed."""
-        return await self.repository.fail_run(run_id, reason)
+    async def _run_with_heartbeat(self, run_id: UUID, claim_id: str) -> Step:
+        """Runs the run while a second task renews the lease; stops it if the lease is lost."""
+        run = asyncio.create_task(self._run_from_database(run_id, claim_id))
+        heartbeat = asyncio.create_task(self._keep_lease(run_id, claim_id))
+        try:
+            await asyncio.wait({run, heartbeat}, return_when=asyncio.FIRST_COMPLETED)
+            if not run.done():
+                raise ClaimLostError(f"run {run_id} lost its lease")
+            return run.result()
+        finally:
+            run.cancel()
+            heartbeat.cancel()
+            await asyncio.gather(run, heartbeat, return_exceptions=True)
 
-    async def _run_from_database(
-        self, run_id: UUID, after_step=None
-    ) -> tuple[ContextDossier, Step | None]:
-        """Rebuilds the run from the journal and continues it. Shared by the worker and HTTP resume.
-        ``after_step`` is called after every finished step (the worker uses it to renew its lease).
-        Returns the dossier (for callers that report on it) and the final step
-        (None when the lease was lost and another worker owns the run now).
+    async def _keep_lease(self, run_id: UUID, claim_id: str) -> None:
+        """Renews the lease until it is lost, then returns.
+
+        A failed renewal (short database problem) is only logged while the lease is still valid.
         """
+        valid_until = monotonic() + LEASE_SECONDS
+        while True:
+            await asyncio.sleep(HEARTBEAT_SECONDS)
+            started = monotonic()
+            try:
+                async with asyncio.timeout(HEARTBEAT_SECONDS):
+                    renewed = await self.repository.renew_lease(run_id, claim_id, LEASE_SECONDS)
+            except Exception as e:
+                logger.warning("run=%s lease renewal failed: %r", run_id, e)
+                if monotonic() >= valid_until:
+                    return
+                continue
+            if not renewed:
+                return
+            valid_until = started + LEASE_SECONDS
+
+    async def requeue_lost_runs(self) -> None:
+        """One sweep pass: publishes again every run whose lease ran out (see architecture.md)."""
+        run_ids = await self.repository.requeue_lost_runs(QUEUE_SECONDS, self.publisher.publish)
+        if run_ids:
+            logger.warning("sweep: published lost runs again: %s", ", ".join(map(str, run_ids)))
+
+    async def mark_run_failed(self, run_id: UUID, reason: str) -> bool:
+        """Marks a run failed unless it already finished, and tells its SSE clients.
+
+        True = the run was changed.
+        """
+        event = await self.repository.fail_run(run_id, reason)
+        if event is None:
+            return False
+        await self.output.publish(run_id, [event])
+        return True
+
+    async def _run_from_database(self, run_id: UUID, claim_id: str) -> Step:
+        """Rebuilds the run from the database and continues it from its last checkpoint."""
         dossier = await self.repository.load_dossier(run_id)
         if dossier is None:
             raise NotFoundError(f"Run {run_id} not found")
-        return dossier, await self.orchestrator.run(dossier, after_step=after_step)
+        dossier.claim_id = claim_id
+        return await self.orchestrator.run(dossier)
 
     async def run_demo(self, query: str, user_sub: str, user_email: str | None) -> dict:
         """Checks the message, creates a job and runs it to the end in this request."""
@@ -144,7 +206,12 @@ class AgentFacade:
         session_id = await self.session_setup(user_sub, user_email, None)
         run_id = await self.repository.create_run(session_id)
         dossier = ContextDossier(run_id=run_id, session_id=session_id, user_query=text)
-        final = await self.orchestrator.run(dossier)
+        try:
+            final = await self.orchestrator.run(dossier)
+        except Exception as e:
+            # No worker and no sweep look after a demo run, so it must not stay "running".
+            await self.mark_run_failed(run_id, str(e))
+            raise
         return {
             "run_id": run_id,
             "final_step": final,
@@ -196,34 +263,42 @@ class AgentFacade:
             rows = await self.repository.events_after(run_id, last_seq)
             replay = [e for e in (to_public_event(r, run_id) for r in rows) if e is not None]
             # 4. Replay, then live events; duplicates are dropped by seq.
+            seen = rows[-1]["seq"] if rows else last_seq
+            live = self._live_or_journal(run_id, live, seen)
             async for event in replay_then_live(replay, live, last_seq, finished):
                 yield event
 
+    async def _live_or_journal(
+        self, run_id: UUID, live: AsyncIterator[dict | None], seen: int
+    ) -> AsyncIterator[dict | None]:
+        """The live events, plus a look into the journal whenever Redis is quiet.
+
+        A worker can die between saving an event and publishing it. Without this look the
+        client would never hear about that event and get pings forever.
+        """
+        async for event in live:
+            yield event
+            if event is None:
+                for row in await self.repository.events_after(run_id, seen):
+                    seen = row["seq"]
+                    if missed := to_public_event(row, run_id):
+                        yield missed
+
     async def resume_run(self, run_id: UUID, user_sub: str) -> dict:
-        """Rebuilds a crashed or failed job from the database and continues from its last step.
+        """Puts a failed run back in the queue; a worker continues it from its last step.
 
         Owner only. The ownership check comes before the status check, so a
         stranger gets 404 and never learns whether the job is completed.
-        Unlike execute_run this does not claim the job: it is a manual tool,
-        and it may restart a failed job, which the claim never allows.
         """
         job = await self._get_owned_run(run_id, user_sub)
-        if job.status == RunStatus.COMPLETED:  # never run a finished job again
-            raise ConflictError("Run already completed")
-        dossier = await self.repository.load_dossier(run_id)
-        if dossier is None:
-            raise NotFoundError("Run not found")
-        # The journal no longer ends with the old "failed", so a newly connected SSE stays open.
-        # The orchestrator's first save (status=running) writes this event through
-        # egress, the database and Redis, and clears the old last_error / finished_at.
-        dossier.add(
-            "run_resumed",
-            "orchestrator",
-            dossier.state.current_step,
-            public_message="Arama yeniden başlatıldı.",
+        event = await self.repository.requeue_stopped_run(
+            run_id, "Arama yeniden başlatıldı.", QUEUE_SECONDS
         )
-        final = await self.orchestrator.run(dossier)
-        return {"run_id": run_id, "resumed_from": dossier.events[0]["seq"], "final_step": final}
+        if event is None:
+            raise ConflictError("Run is already queued, running or completed")
+        await self.output.publish(run_id, [event])
+        await self._publish(run_id)
+        return {"run_id": run_id, "session_id": job.session_id, "status": RunStatus.QUEUED.value}
 
     async def get_run_result(self, run_id: UUID, user_sub: str) -> RunResultResponse:
         """The job plus its recommendations, read from the database with real product ids.

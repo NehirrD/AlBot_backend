@@ -17,6 +17,7 @@ from features.agent.models import RunStatus
 from features.auth.dependencies import CurrentUser, get_current_user
 from tests.agent.fakes import (
     FakeOrchestrator,
+    FakeProgressBus,
     FakePublisher,
     FakeRepository,
     FakeSessions,
@@ -80,20 +81,28 @@ def test_ingress_block_publishes_nothing_and_creates_nothing():
     assert sessions.calls == []
 
 
-def test_publish_failure_marks_the_run_failed():
-    class BrokenPublisher:
-        async def publish(self, run_id):
-            raise ConnectionError("rabbitmq down")
-
+def test_publish_failure_leaves_the_run_queued_for_the_sweep():
     repository = FakeRepository()
-    facade = make_facade(repository=repository, publisher=BrokenPublisher())
+    publisher = FakePublisher(error=ConnectionError("rabbitmq down"))
+    facade = make_facade(repository=repository, publisher=publisher)
 
-    with pytest.raises(ConnectionError):
-        asyncio.run(facade.start_run(USER, "laptop"))
+    result = asyncio.run(facade.start_run(USER, "laptop"))
 
-    [(run_id, error)] = repository.failed
-    assert repository.runs[run_id].status.value == "failed"
-    assert "could not queue run" in error
+    run_id = result["run_id"]
+    assert result["status"] == "queued"
+    assert repository.runs[run_id].status == RunStatus.QUEUED
+    assert repository.released == [(run_id, None)]  # the next sweep pass takes it
+
+
+def test_publish_gives_up_when_rabbitmq_does_not_answer(monkeypatch):
+    class HangingBroker:
+        async def publish(self, *args, **kwargs):
+            await asyncio.sleep(60)
+
+    monkeypatch.setattr("core.rabbitmq.PUBLISH_TIMEOUT_SECONDS", 0.01)
+
+    with pytest.raises(TimeoutError):
+        asyncio.run(RunPublisher(HangingBroker()).publish(uuid4()))
 
 
 def _override(facade, user: CurrentUser = USER):
@@ -169,13 +178,16 @@ def test_unknown_run_gets_not_found(call):
         asyncio.run(getattr(facade, call)(uuid4(), "u1"))
 
 
-def test_stranger_resume_does_not_run_the_orchestrator():
-    facade, orchestrator, run_id = _owned_run(status=RunStatus.FAILED)
+def test_stranger_resume_publishes_nothing():
+    repository, publisher = FakeRepository(), FakePublisher()
+    run_id = repository.add_run(status=RunStatus.FAILED, owner="u1")
 
     with pytest.raises(NotFoundError):
-        asyncio.run(facade.resume_run(run_id, "u2"))
+        asyncio.run(
+            make_facade(repository=repository, publisher=publisher).resume_run(run_id, "u2")
+        )
 
-    assert orchestrator.ran == []
+    assert publisher.published == []
 
 
 def test_stranger_cannot_learn_that_a_run_is_completed():
@@ -186,15 +198,41 @@ def test_stranger_cannot_learn_that_a_run_is_completed():
         asyncio.run(facade.resume_run(run_id, "u2"))
 
 
-def test_owner_resume_works_and_completed_run_is_refused():
-    facade, orchestrator, run_id = _owned_run(status=RunStatus.FAILED)
-    result = asyncio.run(facade.resume_run(run_id, "u1"))
-    assert result["run_id"] == run_id
-    assert orchestrator.ran == [run_id]
+def test_resume_queues_a_failed_run_and_tells_the_sse_clients():
+    repository, publisher, bus = FakeRepository(), FakePublisher(), FakeProgressBus()
+    orchestrator = FakeOrchestrator()
+    run_id = repository.add_run(status=RunStatus.FAILED)
+    app = _override(
+        make_facade(
+            repository=repository,
+            publisher=publisher,
+            orchestrator=orchestrator,
+            progress_bus=bus,
+        )
+    )
+    try:
+        response = TestClient(app).post(f"/agent/runs/{run_id}/resume")
+    finally:
+        app.dependency_overrides.clear()
 
-    facade, _, run_id = _owned_run(status=RunStatus.COMPLETED)
+    assert response.status_code == 202
+    assert response.json()["status"] == "queued"
+    assert publisher.published == [run_id]
+    assert orchestrator.ran == []  # a worker does the work, not this request
+    [(_, event)] = bus.published
+    assert event["data"]["message"] == "Arama yeniden başlatıldı."
+
+
+@pytest.mark.parametrize("status", [RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.COMPLETED])
+def test_resume_of_an_active_or_completed_run_is_refused(status):
+    repository, publisher = FakeRepository(), FakePublisher()
+    run_id = repository.add_run(status=status)
+    facade = make_facade(repository=repository, publisher=publisher)
+
     with pytest.raises(ConflictError):
         asyncio.run(facade.resume_run(run_id, "u1"))
+
+    assert publisher.published == []
 
 
 @pytest.mark.parametrize(

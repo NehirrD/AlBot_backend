@@ -49,9 +49,7 @@ The record used to be called `SearchJob` / `search_jobs`. It is now `AgentRun` /
 
 ## 3. Processes
 
-### Target (planned)
-
-There are exactly two process types:
+There are exactly two process types (implemented):
 
 | Process | What it does | Replicas |
 |---|---|---|
@@ -60,15 +58,15 @@ There are exactly two process types:
 
 - The message on the queue carries **only** `{"run_id": "<uuid>"}`. Everything else is read from PostgreSQL.
 - There are **no** separate crawl or LLM workers and **no** saga. One worker executes the whole run, step by step. This is simpler to debug and good enough for our load.
-- The current `docker-compose.yml` still lists `crawl_worker` (2 replicas) and `llm_worker`. Neither module exists in `src/`. Both will be replaced by one `agent_worker` service.
 
-### RabbitMQ rules (planned)
+### RabbitMQ rules (implemented in `core/rabbitmq.py` and `workers/agent_worker.py`)
 
 - Library: **FastStream**, pinned `>=0.7.9,<0.8`.
-- Queue type: **quorum queue** with `x-delivery-limit` set (for example 5).
+- Queue type: **quorum queue** with `x-delivery-limit` 5.
 - We declare the **dead-letter exchange and queue ourselves** in code. A message that hits the delivery limit goes there, and the run is marked `failed`.
-- On an error that should be retried, raise `RejectMessage(requeue=True)`. **Never nack.** Since RabbitMQ 4.3, `basic.nack` does not increase the delivery count, so a nacked poison message would loop forever and never reach the dead-letter queue.
-- Do **not** use FastStream's FastAPI router integration (it is deprecated). Create the broker normally and connect/close it in the FastAPI `lifespan` function. The API only publishes.
+- When the database is unavailable, the worker pauses 5 seconds and **acks**. The run row still says there is work, so the sweep (below) publishes the run again. Sending the message back instead would use up its 5 deliveries in milliseconds.
+- The dead-letter consumer has no such safety net, so it retries with `RejectMessage(requeue=True)`. **Never nack.** Since RabbitMQ 4.3, `basic.nack` does not increase the delivery count, so a nacked poison message would loop forever and never reach the dead-letter queue.
+- Do **not** use FastStream's FastAPI router integration (it is deprecated). Create the broker normally and connect/close it in the FastAPI `lifespan` function. The API only publishes, and gives up after 5 seconds if RabbitMQ does not answer.
 
 ### At-least-once delivery
 
@@ -78,26 +76,47 @@ RabbitMQ may deliver the same message twice (worker crash, network drop, requeue
 
    ```sql
    UPDATE agent_runs
-   SET status = 'running', lease_until = now() + interval '5 minutes', claimed_by = :worker_id
+   SET status = 'running', claimed_by = :claim_id, lease_until = now() + interval '90 seconds',
+       attempt_count = attempt_count + 1
    WHERE id = :run_id
      AND (status = 'queued' OR (status = 'running' AND lease_until < now()))
-   RETURNING id;
+   RETURNING attempt_count;
    ```
 
-   If no row comes back, another worker owns the run (or it is finished). The worker acks the message and does nothing. The worker renews the lease after each step.
+   If no row comes back, another worker owns the run (or it is finished). The worker acks the message and does nothing.
 
 2. **Steps are safe to run twice.** A step may crash halfway and run again. Running it again must not create duplicates or wrong totals.
 
 3. **One shared solution for idempotency.** Do not invent a fix per step. The shared rule is:
    - every write that belongs to a step goes into the **same transaction** as that step's checkpoint (section 4), so a step is either fully saved or not saved at all;
-   - writes that must happen outside that transaction (e.g. upserting a product) use a natural unique key and `INSERT ... ON CONFLICT` (the `products` table already does this with `(source, external_id)`);
+   - the final checkpoint writes the recommendations, the `completed` status and the `run_completed` event together, so they never disagree;
+   - rows shared between runs (products) use a natural unique key and `INSERT ... ON CONFLICT` (`(source, external_id)`);
    - journal rows are keyed by `(run_id, seq)`, which is already unique.
 
    If a new case does not fit this rule, discuss it with the team before writing special code.
 
-### Today (implemented)
+### Lost runs: heartbeat, sweep and attempts (implemented)
 
-`POST /agent/run-demo` runs the whole agent **inside the HTTP request**. There is no queue, no worker and no claim. `core/rabbitmq.py` is empty and FastStream is not in `pyproject.toml` yet.
+A message can disappear while its run is not finished: the worker is killed, or RabbitMQ is down when we publish. So the message is only a wake-up call. **The `agent_runs` row is the truth**, and `lease_until` says until when somebody is expected to take care of the run.
+
+| Part | What it does | Where |
+|---|---|---|
+| **Claim** | Gives the run to one attempt. `claimed_by` is `host:pid:random`, new for every attempt. | `AgentRepository.claim_run` |
+| **Heartbeat** | While a run executes, a second task renews the 90-second lease every 20 seconds, however long a step takes. If the claim is gone, the run is stopped. | `AgentFacade._keep_lease` |
+| **Sweep** | Every 30 seconds each worker looks for `queued` or `running` runs whose lease has passed, sets them to `queued` and publishes their id again. | `AgentRepository.requeue_lost_runs` |
+| **Attempts** | Each claim adds 1 to `attempt_count`. After 3 attempts the next claim does not run anything, it marks the run `failed` (so such a run shows 4). | `AgentFacade.execute_run` |
+
+Example: a worker is killed during RANK. Nobody renews the lease, so it runs out after at most 90 seconds. The next sweep pass publishes the run, another worker claims it, loads the snapshot and starts RANK again.
+
+Good to know:
+
+- **A step interrupted by a crash runs again from its beginning.** PLAN or RANK may therefore send (and pay for) the same LLM call twice. Steps that already finished are not repeated.
+- **A worker that lost its claim cannot write.** Every checkpoint first updates the run row `WHERE claimed_by = <my claim id>`. If a frozen worker wakes up after another one took over, no row matches and the whole transaction is rolled back (`ClaimLostError`).
+- **Waiting in a busy queue is not "lost".** A queued run gets a lease of 5 minutes, so it is published again at most once per 5 minutes. The extra message is harmless: only one claim succeeds. `FOR UPDATE SKIP LOCKED` keeps two sweeping workers from taking the same run.
+- **A step must not block the event loop** (long CPU work, blocking I/O): the heartbeat runs in the same loop and would stop too.
+- **Shutdown:** on `docker stop` the worker takes no new message and waits up to 30 seconds for its run (`GRACEFUL_TIMEOUT_SECONDS`). Then it releases the claim and exits, and the sweep of another worker continues the run. Docker must wait longer than that (`stop_grace_period: 45s`); its default of 10 seconds kills the worker.
+- **Resume** (`POST /agent/runs/{id}/resume`) puts a failed run back in the queue with `attempt_count` 0. It does not run anything itself.
+- `POST /agent/run-demo` runs the whole agent **inside the HTTP request**, without queue or claim. Its lease is NULL, so the sweep ignores it. If the API process dies, a demo run stays `running`.
 
 ## 4. Journal vs snapshot
 
@@ -345,7 +364,7 @@ Client  --POST /agent/run-demo {query}-->  FastAPI (JWT checked)
 Client  <--200 {run_id, final_step, recommendations, events}--
 ```
 
-The client waits for the whole run. If the request times out, the run is lost unless someone calls `/agent/runs/{id}/resume`.
+This is the demo endpoint; the client waits for the whole run. `POST /agent/runs` uses the queue (see "Queued runs" below).
 
 ### Live progress (implemented)
 
@@ -366,13 +385,14 @@ API  GET /agent/runs/{run_id}/events  (SSE, Bearer auth, owner only else 404)
 - **The journal is the source of truth.** Redis pub/sub keeps nothing; a client that was offline gets everything from the replay. If Redis is down, the run still finishes (publish errors are logged), and clients see the events on their next (re)connect.
 - **Subscribe before replay**, so an event is never missed; it may arrive twice (once in the replay, once live) and is dropped by seq.
 - **One shape for both paths.** `progress.to_public_event()` turns a journal row into `{"seq", "event", "data"}`. The worker publishes exactly that and the replay builds exactly that, so they cannot drift.
-- **Terminal events.** The orchestrator writes a `run_completed` or `run_failed` journal row at the end of every run. They become the SSE `result` / `failed` events. `run_failed` carries a fixed Turkish sentence, never the internal error text.
+- **Terminal events.** Every run ends with a `run_completed` or `run_failed` journal row. The orchestrator writes it; `AgentRepository.fail_run` does when the run is failed from outside (attempts used up, dead letter, permanent error). They become the SSE `result` / `failed` events. `run_failed` carries a fixed Turkish sentence, never the internal error text.
 - If the run had already finished when the client connected, the stream sends the replay and closes without waiting for Redis.
+- When nothing arrived for 15 seconds, the stream also looks into the journal. So a client still gets an event that was saved but never published (the worker died in between, or Redis was down).
 - Event types and wire format: `api-contract.md`, section 5.
 
-**Known gaps:** a failed run that is resumed by hand (`POST /agent/runs/{id}/resume`) keeps its old `run_failed` row, so a new SSE connection closes at that row. Progress comes per step (the orchestrator saves after each step), not within a step.
+A resumed run keeps its old `run_failed` row; the replay skips it because a `run_resumed` row follows.
 
-### Target (planned)
+### Queued runs (implemented, under `/agent` instead of `/api`)
 
 ```mermaid
 sequenceDiagram
@@ -495,14 +515,14 @@ Services raise framework-independent errors from `core/exceptions.py`. `main.py`
 | `UnauthorizedError` | 401 | `auth` (token missing or invalid) |
 | `ForbiddenError` | 403 | `auth` (role insufficient) |
 | `NotFoundError` | 404 | `AgentFacade.get_run`, `get_run_events`, `get_run_result`, `resume_run` (run missing or not yours), `open_run_events` |
-| `ConflictError` | 409 | `AgentFacade.resume_run` on a completed run |
+| `ConflictError` | 409 | `AgentFacade.resume_run` on a queued, running or completed run |
 | `ValidationError` | 422 | `AgentFacade.run_demo` and `start_run` when the ingress pipeline blocks |
 
 `core.exceptions.ValidationError` is not the same class as `pydantic.ValidationError`. Every response body is `{"detail": "<message>"}`. The router never raises `HTTPException` itself.
 
 The tool layer has its own errors (`ToolError` and subclasses in `internal/tool_box.py`, `SearxngError` in the adapter). They are not mapped to HTTP, because tools run inside a step, not in a request handler.
 
-**Planned:** the orchestrator catches errors and decides: retry (raise `RejectMessage(requeue=True)` in the worker), re-plan, or mark the run `failed`.
+In the worker, an error inside a step marks the run `failed`. An error while saving a checkpoint (`CheckpointError`) does not: the sweep tries the run again (section 3, "Lost runs").
 
 ## 16. Conventions
 
@@ -521,7 +541,7 @@ The tool layer has its own errors (`ToolError` and subclasses in `internal/tool_
 2. Generic `LLMClient` (`ask_json`/`ask_text`), prompts into steps, remove `gateways.py`/`prompts.py`. LiteLLM aliases `albot-cheap`/`albot-strong`. **`LLMClient` done; prompts still in `prompts.py`.**
 3. `RunState` snapshot, one-transaction checkpoint, resume from snapshot.
 4. Module layout (`internal/`, `registration.py`, `facade.py`). **Done.**
-5. `agent_worker` with FastStream, quorum queue, DLX, claim/lease. Replace `crawl_worker`/`llm_worker` in compose. Upgrade RabbitMQ to 4.3+.
+5. `agent_worker` with FastStream, quorum queue, DLX, claim/lease, heartbeat and sweep. **Done.**
 6. Ingress/egress pipelines with the first guards (`max_length`, `pii_masking`). **Done** (egress guards are placeholders).
 7. Redis progress + SSE endpoint (**done**, under `/agent/runs/{id}/events`), remaining `/api/runs` endpoints per `api-contract.md`.
 8. Laptop category profile, then the `web_search` tool and real COLLECT. **Profile and `web_search` built; wiring them into the steps and real COLLECT remain.**
