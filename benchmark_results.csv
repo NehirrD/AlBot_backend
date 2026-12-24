@@ -1,0 +1,225 @@
+alias_group,production_alias,configured_model,provider,deployment_order,deployment_id,attempt,actual_response_model,latency_ms,prompt_tokens,completion_tokens,tokens_per_second,success,error
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,1,gemini/gemini-3.5-flash-lite,3790.041,15,1,0.264,True,
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,2,gemini/gemini-3.5-flash-lite,409.46,15,1,2.442,True,
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,3,gemini/gemini-3.5-flash-lite,1390.595,15,1,0.719,True,
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,4,gemini/gemini-3.5-flash-lite,2091.491,15,1,0.478,True,
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,5,gemini/gemini-3.5-flash-lite,607.206,15,1,1.647,True,
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,6,gemini/gemini-3.5-flash-lite,507.846,15,1,1.969,True,
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,7,gemini/gemini-3.5-flash-lite,1232.178,15,1,0.812,True,
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,8,gemini/gemini-3.5-flash-lite,407.105,15,1,2.456,True,
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,9,gemini/gemini-3.5-flash-lite,420.769,15,1,2.377,True,
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,10,gemini/gemini-3.5-flash-lite,2960.644,15,1,0.338,True,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,1,groq/openai/gpt-oss-20b,311.491,85,41,131.625,True,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,2,groq/openai/gpt-oss-20b,288.04,85,41,142.341,True,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,3,groq/openai/gpt-oss-20b,294.644,85,41,139.151,True,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,4,groq/openai/gpt-oss-20b,412.517,85,41,99.39,True,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,5,groq/openai/gpt-oss-20b,316.438,85,41,129.567,True,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,6,groq/openai/gpt-oss-20b,401.697,85,41,102.067,True,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,7,groq/openai/gpt-oss-20b,418.241,85,41,98.03,True,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,8,groq/openai/gpt-oss-20b,398.215,85,41,102.959,True,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,9,groq/openai/gpt-oss-20b,203.343,85,41,201.63,True,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,10,,188.291,,,,False,"litellm.RateLimitError: RateLimitError: GroqException - Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01ks0ze45bfptb0y4ahp8psmg8` service tier `on_demand` on requests per minute (RPM): Limit 10, Used 10, Requested 1. Please try again in 6s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing
+
+LiteLLM: model group '1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,1,,161.909,,,,False,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (c44c17b6-5c12-488b-b090-3d7738e498df)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,2,,142.947,,,,False,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (35a5b4e5-9704-48c7-afe8-23a057be1e1e)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,3,,156.183,,,,False,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (3eea7f74-8a83-4e21-bbe5-29f0323f91f9)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,4,,170.519,,,,False,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (bad73495-0f61-48cf-9986-44bc0ec0b26b)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,5,,151.909,,,,False,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (59d23d74-33ad-4d18-ac23-4da3d71e8562)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,6,,176.497,,,,False,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (b0860b36-41e8-444f-af7f-987b2369dcea)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,7,,162.092,,,,False,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (398f2762-6eae-4979-ad6d-7bcf8fdaec44)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,8,,163.973,,,,False,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (9df241e7-ffdc-4e54-b875-0ec1ebefdc9a)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,9,,208.135,,,,False,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (3f0a7c9e-ca3a-4b04-bff6-618146c55c66)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,10,,206.817,,,,False,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (579d9907-9556-4d64-bd03-cb0bd0853a25)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,1,zai/glm-4.5-flash,4907.722,19,161,32.805,True,
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,2,zai/glm-4.5-flash,4414.439,19,161,36.471,True,
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,3,zai/glm-4.5-flash,2760.031,19,107,38.768,True,
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,4,zai/glm-4.5-flash,3084.203,19,127,41.178,True,
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,5,zai/glm-4.5-flash,3875.33,19,143,36.9,True,
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,6,zai/glm-4.5-flash,3081.235,19,112,36.349,True,
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,7,zai/glm-4.5-flash,3163.985,19,110,34.766,True,
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,8,zai/glm-4.5-flash,4512.888,19,110,24.375,True,
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,9,zai/glm-4.5-flash,3063.254,19,110,35.91,True,
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,10,zai/glm-4.5-flash,3084.253,19,110,35.665,True,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,1,,183.782,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,2,,194.614,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,3,,215.035,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,4,,189.994,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,5,,95.416,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,6,,97.105,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,7,,90.403,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,8,,149.349,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,9,,215.639,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,10,,203.215,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,1,,3890.368,,,,False,"litellm.ServiceUnavailableError: GeminiException - {
+  ""error"": {
+    ""code"": 503,
+    ""message"": ""This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."",
+    ""status"": ""UNAVAILABLE""
+  }
+}
+
+
+LiteLLM: model group '3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,2,,3189.875,,,,False,"litellm.ServiceUnavailableError: GeminiException - {
+  ""error"": {
+    ""code"": 503,
+    ""message"": ""This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."",
+    ""status"": ""UNAVAILABLE""
+  }
+}
+
+
+LiteLLM: model group '3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,3,,24543.138,,,,False,"litellm.ServiceUnavailableError: GeminiException - {
+  ""error"": {
+    ""code"": 503,
+    ""message"": ""This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."",
+    ""status"": ""UNAVAILABLE""
+  }
+}
+
+
+LiteLLM: model group '3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,4,gemini/gemini-3.8-flash,68131.389,15,66,0.969,True,
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,5,,1985.141,,,,False,"litellm.ServiceUnavailableError: GeminiException - {
+  ""error"": {
+    ""code"": 503,
+    ""message"": ""This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."",
+    ""status"": ""UNAVAILABLE""
+  }
+}
+
+
+LiteLLM: model group '3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,6,gemini/gemini-3.8-flash,26154.282,15,88,3.365,True,
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,7,gemini/gemini-3.8-flash,48964.989,15,78,1.593,True,
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,8,,111.762,,,,False,"litellm.APIConnectionError: GeminiException - [Errno 104] Connection reset by peer
+
+LiteLLM: model group '3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,9,gemini/gemini-3.8-flash,76281.64,15,87,1.141,True,
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,10,,105.33,,,,False,"litellm.APIConnectionError: GeminiException - [Errno 104] Connection reset by peer
+
+LiteLLM: model group '3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b' failed with the error above. No fallback was attempted."
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,1,groq/openai/gpt-oss-120b,496.322,85,29,58.43,True,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,2,groq/openai/gpt-oss-120b,308.205,85,29,94.093,True,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,3,groq/openai/gpt-oss-120b,314.027,85,29,92.349,True,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,4,groq/openai/gpt-oss-120b,197.598,85,29,146.763,True,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,5,groq/openai/gpt-oss-120b,419.972,85,29,69.052,True,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,6,groq/openai/gpt-oss-120b,416.002,85,46,110.576,True,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,7,groq/openai/gpt-oss-120b,198.438,85,29,146.141,True,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,8,groq/openai/gpt-oss-120b,409.808,85,29,70.765,True,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,9,groq/openai/gpt-oss-120b,307.121,85,29,94.425,True,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,10,,169.475,,,,False,"litellm.RateLimitError: RateLimitError: GroqException - Rate limit reached for model `openai/gpt-oss-120b` in organization `org_01ks0ze45bfptb0y4ahp8psmg8` service tier `on_demand` on requests per minute (RPM): Limit 10, Used 10, Requested 1. Please try again in 6s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing
+
+LiteLLM: model group '8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555' failed with the error above. No fallback was attempted."
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,1,,63.047,,,,False,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,2,,62.145,,,,False,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,3,,60.969,,,,False,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,4,,58.151,,,,False,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,5,,56.2,,,,False,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,6,,64.549,,,,False,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,7,,58.689,,,,False,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,8,,56.253,,,,False,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,9,,60.57,,,,False,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,10,,59.855,,,,False,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,1,zai/glm-4.7-flash,20078.412,19,105,5.229,True,
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,2,zai/glm-4.7-flash,5625.832,19,114,20.264,True,
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,3,zai/glm-4.7-flash,2875.024,19,117,40.695,True,
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,4,zai/glm-4.7-flash,5154.665,19,94,18.236,True,
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,5,zai/glm-4.7-flash,3320.301,19,143,43.068,True,
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,6,zai/glm-4.7-flash,4317.395,19,117,27.1,True,
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,7,zai/glm-4.7-flash,10143.373,19,115,11.337,True,
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,8,zai/glm-4.7-flash,21042.36,19,118,5.608,True,
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,9,zai/glm-4.7-flash,12945.826,19,91,7.029,True,
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,10,zai/glm-4.7-flash,8306.207,19,89,10.715,True,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,1,,100.198,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,2,,87.261,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,3,,110.413,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,4,,125.215,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,5,,100.051,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,6,,110.488,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,7,,105.4,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,8,,89.635,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,9,,101.847,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,10,,96.331,,,,False,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."

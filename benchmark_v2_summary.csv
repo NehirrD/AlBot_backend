@@ -1,0 +1,13 @@
+scope,alias_group,production_alias,configured_model,provider,deployment_id,attempts,successes,failures,success_rate_pct,latency_n,tps_n,avg_latency_ms,min_latency_ms,max_latency_ms,p50_latency_ms,p95_latency_ms,p99_latency_ms,avg_tokens_per_second
+alias,cheap,,,,,150,90,60,60.0,90,90,2147.183,140.012,12638.768,1008.734,5603.443,12011.314,51.785
+alias,strong,,,,,150,68,82,45.333,68,68,13923.833,138.011,104621.564,2640.213,58464.32,84236.936,48.887
+model,cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,30,30,0,100.0,30,30,1494.904,421.409,3904.234,1008.734,3666.546,3837.071,1.021
+model,cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,30,30,0,100.0,30,30,376.4,140.012,649.501,409.856,532.169,615.949,124.191
+model,cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,30,0,30,0.0,0,0,,,,,,,
+model,cheap,albot-cheap,zai/glm-4.5-flash,zai,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,30,30,0,100.0,30,30,4570.245,2790.237,12638.768,3811.352,10167.275,12434.317,30.142
+model,cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,30,0,30,0.0,0,0,,,,,,,
+model,strong,albot-strong,gemini/gemini-3.8-flash,gemini,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,30,9,21,30.0,9,9,48404.249,5365.082,104621.564,35066.708,92451.637,102187.579,2.946
+model,strong,albot-strong,groq/openai/gpt-oss-120b,groq,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,30,29,1,96.667,29,29,411.571,138.011,634.77,449.318,613.744,634.204,93.582
+model,strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,30,0,30,0.0,0,0,,,,,,,
+model,strong,albot-strong,zai/glm-4.7-flash,zai,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,30,30,0,100.0,30,30,16641.562,1893.936,53949.135,11040.484,46407.289,51792.563,19.464
+model,strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,30,0,30,0.0,0,0,,,,,,,

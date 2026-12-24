@@ -1,0 +1,851 @@
+alias_group,production_alias,configured_model,provider,deployment_order,deployment_id,attempt,timestamp_utc,actual_response_model,latency_ms,prompt_tokens,completion_tokens,tokens_per_second,success,retry_after_seconds,error
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,1,2026-12-24T21:03:43.102Z,gemini/gemini-3.5-flash-lite,833.811,15,1,1.199,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,1,2026-12-24T21:03:44.936Z,groq/openai/gpt-oss-20b,433.921,85,41,94.487,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,1,2026-12-24T21:03:46.370Z,,304.148,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (c46f4ae0-24ae-4c8a-beb7-785b784fd89c)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,1,2026-12-24T21:03:47.674Z,zai/glm-4.5-flash,3210.691,19,110,34.261,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,1,2026-12-24T21:03:51.885Z,,213.878,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,1,2026-12-24T21:03:53.099Z,gemini/gemini-3.8-flash,5365.082,15,66,12.302,True,,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,1,2026-12-24T21:03:59.465Z,groq/openai/gpt-oss-120b,148.922,85,29,194.733,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,1,2026-12-24T21:04:00.614Z,,60.469,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,1,2026-12-24T21:04:01.675Z,zai/glm-4.7-flash,30482.55,19,116,3.805,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,1,2026-12-24T21:04:33.158Z,,254.568,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,2,2026-12-24T21:04:34.412Z,gemini/gemini-3.5-flash-lite,1133.679,15,1,0.882,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,2,2026-12-24T21:04:36.546Z,groq/openai/gpt-oss-20b,530.169,85,41,77.334,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,2,2026-12-24T21:04:38.077Z,,340.895,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (712d7f54-4907-4e34-9212-d93001908de3)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,2,2026-12-24T21:04:39.418Z,zai/glm-4.5-flash,3664.353,19,107,29.2,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,2,2026-12-24T21:04:44.083Z,,333.883,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,2,2026-12-24T21:04:45.417Z,gemini/gemini-3.8-flash,74196.746,15,66,0.89,True,,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,2,2026-12-24T21:06:00.614Z,groq/openai/gpt-oss-120b,634.77,85,29,45.686,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,2,2026-12-24T21:06:02.249Z,,55.826,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,2,2026-12-24T21:06:03.305Z,zai/glm-4.7-flash,46278.479,19,117,2.528,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,2,2026-12-24T21:06:50.584Z,,406.419,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,3,2026-12-24T21:06:51.991Z,gemini/gemini-3.5-flash-lite,670.965,15,1,1.49,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,3,2026-12-24T21:06:53.662Z,groq/openai/gpt-oss-20b,329.467,85,41,124.443,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,3,2026-12-24T21:06:54.992Z,,241.609,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (b29cc111-5b0f-4a1b-a902-a890f7121ea1)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,3,2026-12-24T21:06:56.234Z,zai/glm-4.5-flash,5435.367,19,127,23.365,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,3,2026-12-24T21:07:02.669Z,,413.046,,,,False,,"litellm.APIConnectionError: APIConnectionError: OpenrouterException - [Errno 104] Connection reset by peer
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,3,2026-12-24T21:07:04.083Z,,407.444,,,,False,,"litellm.APIConnectionError: GeminiException - [Errno 104] Connection reset by peer
+
+LiteLLM: model group '3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b' failed with the error above. No fallback was attempted."
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,3,2026-12-24T21:07:05.490Z,,356.622,,,,False,,"litellm.InternalServerError: InternalServerError: GroqException - [Errno 104] Connection reset by peer
+
+LiteLLM: model group '8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555' failed with the error above. No fallback was attempted."
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,3,2026-12-24T21:07:06.847Z,,95.56,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,3,2026-12-24T21:07:07.943Z,zai/glm-4.7-flash,46512.679,19,101,2.171,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,3,2026-12-24T21:07:55.456Z,,353.738,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,4,2026-12-24T21:07:56.810Z,gemini/gemini-3.5-flash-lite,808.845,15,1,1.236,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,4,2026-12-24T21:07:58.619Z,groq/openai/gpt-oss-20b,399.759,85,41,102.562,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,4,2026-12-24T21:08:00.019Z,,339.409,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (762c3837-7af0-4055-a7f4-56dddaeb22f7)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,4,2026-12-24T21:08:01.359Z,zai/glm-4.5-flash,3687.097,19,110,29.834,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,4,2026-12-24T21:08:06.046Z,,285.417,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,4,2026-12-24T21:08:07.332Z,gemini/gemini-3.8-flash,104621.564,15,81,0.774,True,,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,4,2026-12-24T21:09:52.954Z,groq/openai/gpt-oss-120b,534.919,85,29,54.214,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,4,2026-12-24T21:09:54.489Z,,93.041,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,4,2026-12-24T21:09:55.582Z,zai/glm-4.7-flash,9485.235,19,93,9.805,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,4,2026-12-24T21:10:06.068Z,,797.158,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,5,2026-12-24T21:10:07.865Z,gemini/gemini-3.5-flash-lite,883.788,15,1,1.131,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,5,2026-12-24T21:10:09.749Z,groq/openai/gpt-oss-20b,529.361,85,41,77.452,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,5,2026-12-24T21:10:11.279Z,,440.912,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (8d94aa45-7f08-4084-b2a1-04837140e918)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,5,2026-12-24T21:10:12.720Z,zai/glm-4.5-flash,8008.235,19,161,20.104,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,5,2026-12-24T21:10:21.729Z,,295.602,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,5,2026-12-24T21:10:23.024Z,,3300.438,,,,False,,"litellm.ServiceUnavailableError: GeminiException - {
+  ""error"": {
+    ""code"": 503,
+    ""message"": ""This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."",
+    ""status"": ""UNAVAILABLE""
+  }
+}
+
+
+LiteLLM: model group '3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b' failed with the error above. No fallback was attempted."
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,5,2026-12-24T21:10:27.325Z,groq/openai/gpt-oss-120b,477.053,85,29,60.79,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,5,2026-12-24T21:10:28.802Z,,85.922,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,5,2026-12-24T21:10:29.888Z,zai/glm-4.7-flash,4056.537,19,170,41.908,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,5,2026-12-24T21:10:34.945Z,,181.453,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,6,2026-12-24T21:10:36.127Z,gemini/gemini-3.5-flash-lite,685.494,15,1,1.459,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,6,2026-12-24T21:10:37.813Z,groq/openai/gpt-oss-20b,432.912,85,41,94.707,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,6,2026-12-24T21:10:39.246Z,,400.025,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (72c7bf5e-9165-486a-a1dc-23b8e77ade2e)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,6,2026-12-24T21:10:40.646Z,zai/glm-4.5-flash,5016.229,19,110,21.929,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,6,2026-12-24T21:10:46.663Z,,139.055,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,6,2026-12-24T21:10:47.802Z,gemini/gemini-3.8-flash,60895.573,15,68,1.117,True,,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,6,2026-12-24T21:11:49.698Z,groq/openai/gpt-oss-120b,527.897,85,46,87.138,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,6,2026-12-24T21:11:51.226Z,,64.522,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,6,2026-12-24T21:11:52.291Z,zai/glm-4.7-flash,53949.135,19,98,1.817,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,6,2026-12-24T21:12:47.240Z,,492.58,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,7,2026-12-24T21:12:48.733Z,gemini/gemini-3.5-flash-lite,695.548,15,1,1.438,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,7,2026-12-24T21:12:50.429Z,groq/openai/gpt-oss-20b,533.805,85,41,76.807,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,7,2026-12-24T21:12:51.963Z,,253.292,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (b12f74e4-31df-4e60-b548-c1a8fc5fbf05)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,7,2026-12-24T21:12:53.217Z,zai/glm-4.5-flash,3578.752,19,146,40.796,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,7,2026-12-24T21:12:57.796Z,,128.566,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,7,2026-12-24T21:12:58.924Z,gemini/gemini-3.8-flash,27869.245,15,80,2.871,True,,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,7,2026-12-24T21:13:27.794Z,groq/openai/gpt-oss-120b,537.097,85,29,53.994,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,7,2026-12-24T21:13:29.331Z,,70.12,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,7,2026-12-24T21:13:30.402Z,zai/glm-4.7-flash,5224.101,19,134,25.65,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,7,2026-12-24T21:13:36.626Z,,173.927,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,8,2026-12-24T21:13:37.800Z,gemini/gemini-3.5-flash-lite,766.598,15,1,1.304,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,8,2026-12-24T21:13:39.567Z,groq/openai/gpt-oss-20b,327.593,85,41,125.155,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,8,2026-12-24T21:13:40.895Z,,218.709,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (845ffc37-0cc6-4e6b-8f8c-fa2d6403f95a)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,8,2026-12-24T21:13:42.114Z,zai/glm-4.5-flash,2916.553,19,110,37.716,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,8,2026-12-24T21:13:46.031Z,,166.86,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,8,2026-12-24T21:13:47.198Z,gemini/gemini-3.8-flash,31418.098,15,70,2.228,True,,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,8,2026-12-24T21:14:19.617Z,groq/openai/gpt-oss-120b,527.601,85,29,54.966,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,8,2026-12-24T21:14:21.145Z,,89.008,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,8,2026-12-24T21:14:22.234Z,zai/glm-4.7-flash,2315.639,19,117,50.526,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,8,2026-12-24T21:14:25.550Z,,250.338,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,9,2026-12-24T21:14:26.800Z,gemini/gemini-3.5-flash-lite,421.409,15,1,2.373,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,9,2026-12-24T21:14:28.222Z,groq/openai/gpt-oss-20b,325.339,85,41,126.022,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,9,2026-12-24T21:14:29.548Z,,301.977,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (d900809a-8a34-418c-a4c0-5d4dc9c12d68)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,9,2026-12-24T21:14:30.850Z,zai/glm-4.5-flash,4866.885,19,161,33.081,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,9,2026-12-24T21:14:36.717Z,,280.736,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,9,2026-12-24T21:14:37.998Z,gemini/gemini-3.8-flash,32477.639,15,90,2.771,True,,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,9,2026-12-24T21:15:11.476Z,groq/openai/gpt-oss-120b,463.729,85,46,99.196,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,9,2026-12-24T21:15:12.940Z,,104.202,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,9,2026-12-24T21:15:14.044Z,zai/glm-4.7-flash,42570.574,19,103,2.42,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,9,2026-12-24T21:15:57.615Z,,490.857,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,10,2026-12-24T21:15:59.106Z,gemini/gemini-3.5-flash-lite,1184.518,15,1,0.844,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,10,2026-12-24T21:16:01.291Z,groq/openai/gpt-oss-20b,426.102,85,41,96.221,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,10,2026-12-24T21:16:02.717Z,,359.49,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (03a91ab8-2da8-455a-9f44-6745c73073e2)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,10,2026-12-24T21:16:04.077Z,zai/glm-4.5-flash,5740.959,19,107,18.638,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,10,2026-12-24T21:16:10.818Z,,201.022,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,10,2026-12-24T21:16:12.020Z,gemini/gemini-3.8-flash,35066.708,15,89,2.538,True,,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,10,2026-12-24T21:16:48.087Z,groq/openai/gpt-oss-120b,632.75,85,29,45.832,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,10,2026-12-24T21:16:49.720Z,,64.021,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,10,2026-12-24T21:16:50.784Z,zai/glm-4.7-flash,2964.786,19,117,39.463,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,10,2026-12-24T21:16:54.749Z,,249.049,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,11,2026-12-24T21:16:55.998Z,gemini/gemini-3.5-flash-lite,708.739,15,1,1.411,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,11,2026-12-24T21:16:57.707Z,groq/openai/gpt-oss-20b,336.139,85,41,121.974,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,11,2026-12-24T21:16:59.043Z,,216.637,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (951549f0-9544-4359-bf6a-27793abe71dd)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,11,2026-12-24T21:17:00.260Z,zai/glm-4.5-flash,3288.423,19,110,33.451,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,11,2026-12-24T21:17:04.549Z,,130.764,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,11,2026-12-24T21:17:05.680Z,gemini/gemini-3.8-flash,63727.584,15,65,1.02,True,,
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,11,2026-12-24T21:18:10.408Z,groq/openai/gpt-oss-120b,432.94,85,29,66.984,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,11,2026-12-24T21:18:11.841Z,,93.539,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,11,2026-12-24T21:18:12.935Z,zai/glm-4.7-flash,45435.66,19,116,2.553,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,11,2026-12-24T21:18:59.371Z,,396.146,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,12,2026-12-24T21:19:00.767Z,gemini/gemini-3.5-flash-lite,570.288,15,1,1.753,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,12,2026-12-24T21:19:02.338Z,groq/openai/gpt-oss-20b,521.791,85,41,78.576,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,12,2026-12-24T21:19:03.860Z,,309.158,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (991931d3-660e-43b8-90d5-fe1d1262ad00)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,12,2026-12-24T21:19:05.170Z,zai/glm-4.5-flash,2824.032,19,107,37.889,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,12,2026-12-24T21:19:08.994Z,,145.66,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,12,2026-12-24T21:19:10.140Z,,2625.851,,,,False,,"litellm.ServiceUnavailableError: GeminiException - {
+  ""error"": {
+    ""code"": 503,
+    ""message"": ""This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."",
+    ""status"": ""UNAVAILABLE""
+  }
+}
+
+
+LiteLLM: model group '3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b' failed with the error above. No fallback was attempted."
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,12,2026-12-24T21:19:13.766Z,groq/openai/gpt-oss-120b,474.9,85,29,61.065,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,12,2026-12-24T21:19:15.241Z,,96.452,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,12,2026-12-24T21:19:16.338Z,zai/glm-4.7-flash,19304.177,19,117,6.061,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,12,2026-12-24T21:19:36.643Z,,233.199,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,13,2026-12-24T21:19:37.876Z,gemini/gemini-3.5-flash-lite,624.573,15,1,1.601,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,13,2026-12-24T21:19:39.501Z,groq/openai/gpt-oss-20b,441.665,85,41,92.831,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,13,2026-12-24T21:19:40.943Z,,348.226,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (0e46b4a6-bc25-4661-ba85-d8bdba08906c)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,13,2026-12-24T21:19:42.291Z,zai/glm-4.5-flash,3898.663,19,110,28.215,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,13,2026-12-24T21:19:47.191Z,,190.984,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,13,2026-12-24T21:19:48.382Z,,242.955,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h40m11.531345237s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,13,2026-12-24T21:19:49.625Z,groq/openai/gpt-oss-120b,160.516,85,45,280.346,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,13,2026-12-24T21:19:50.786Z,,96.164,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,13,2026-12-24T21:19:51.882Z,zai/glm-4.7-flash,7514.503,19,118,15.703,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,13,2026-12-24T21:20:00.397Z,,176.131,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,14,2026-12-24T21:20:01.573Z,gemini/gemini-3.5-flash-lite,3659.101,15,1,0.273,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,14,2026-12-24T21:20:06.233Z,groq/openai/gpt-oss-20b,271.018,85,41,151.281,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,14,2026-12-24T21:20:07.504Z,,355.354,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (cbda2220-a3ff-435c-a0ac-bcc2bbe52c01)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,14,2026-12-24T21:20:08.860Z,zai/glm-4.5-flash,11933.763,19,107,8.966,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,14,2026-12-24T21:20:21.794Z,,288.866,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,14,2026-12-24T21:20:23.083Z,,339.27,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h39m36.704730141s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,14,2026-12-24T21:20:24.422Z,groq/openai/gpt-oss-120b,472.42,85,29,61.386,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,14,2026-12-24T21:20:25.895Z,,67.793,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,14,2026-12-24T21:20:26.963Z,zai/glm-4.7-flash,2222.885,19,121,54.434,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,14,2026-12-24T21:20:30.186Z,,207.867,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,15,2026-12-24T21:20:31.394Z,gemini/gemini-3.5-flash-lite,463.843,15,1,2.156,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,15,2026-12-24T21:20:32.858Z,groq/openai/gpt-oss-20b,419.953,85,41,97.63,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,15,2026-12-24T21:20:34.279Z,,368.012,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (d8b4a108-d3c8-4e27-8887-83a10c3e55b1)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,15,2026-12-24T21:20:35.647Z,zai/glm-4.5-flash,6340.26,19,110,17.349,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,15,2026-12-24T21:20:42.987Z,,178.09,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,15,2026-12-24T21:20:44.166Z,,240.955,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h39m15.728521112s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,15,2026-12-24T21:20:45.407Z,groq/openai/gpt-oss-120b,228.988,85,29,126.644,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,15,2026-12-24T21:20:46.636Z,,63.493,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,15,2026-12-24T21:20:47.700Z,zai/glm-4.7-flash,2080.035,19,116,55.768,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,15,2026-12-24T21:20:50.780Z,,185.24,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,16,2026-12-24T21:20:51.966Z,gemini/gemini-3.5-flash-lite,1489.678,15,1,0.671,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,16,2026-12-24T21:20:54.456Z,groq/openai/gpt-oss-20b,212.215,85,41,193.2,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,16,2026-12-24T21:20:55.668Z,,222.873,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (94587c1e-49ec-43a1-90ae-34d2df055766)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,16,2026-12-24T21:20:56.891Z,zai/glm-4.5-flash,3217.47,19,110,34.188,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,16,2026-12-24T21:21:01.109Z,,200.443,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,16,2026-12-24T21:21:02.310Z,,252.612,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h38m57.586941877s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,16,2026-12-24T21:21:03.563Z,groq/openai/gpt-oss-120b,240.558,85,29,120.553,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,16,2026-12-24T21:21:04.803Z,,97.343,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,16,2026-12-24T21:21:05.901Z,zai/glm-4.7-flash,1893.936,19,91,48.048,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,16,2026-12-24T21:21:08.795Z,,134.597,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,17,2026-12-24T21:21:09.930Z,gemini/gemini-3.5-flash-lite,3904.234,15,1,0.256,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,17,2026-12-24T21:21:14.835Z,groq/openai/gpt-oss-20b,164.061,85,41,249.907,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,17,2026-12-24T21:21:15.999Z,,408.322,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (ae92b6fe-db03-4e5d-a249-c6580c335c51)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,17,2026-12-24T21:21:17.407Z,zai/glm-4.5-flash,3488.227,19,112,32.108,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,17,2026-12-24T21:21:21.896Z,,198.422,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,17,2026-12-24T21:21:23.095Z,,218.123,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h38m36.817405869s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,17,2026-12-24T21:21:24.313Z,groq/openai/gpt-oss-120b,576.741,85,29,50.283,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,17,2026-12-24T21:21:25.890Z,,82.231,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,17,2026-12-24T21:21:26.972Z,zai/glm-4.7-flash,22801.974,19,93,4.079,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,17,2026-12-24T21:21:50.774Z,,235.93,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,18,2026-12-24T21:21:52.011Z,gemini/gemini-3.5-flash-lite,3068.852,15,1,0.326,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,18,2026-12-24T21:21:56.080Z,groq/openai/gpt-oss-20b,449.28,85,41,91.257,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,18,2026-12-24T21:21:57.529Z,,305.987,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (a22730c9-bccc-48ff-9ec1-1b7d682dfff7)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,18,2026-12-24T21:21:58.835Z,zai/glm-4.5-flash,4149.327,19,161,38.801,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,18,2026-12-24T21:22:03.985Z,,170.772,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,18,2026-12-24T21:22:05.156Z,,283.006,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h37m54.741409793s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,18,2026-12-24T21:22:06.439Z,groq/openai/gpt-oss-120b,337.909,85,29,85.822,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,18,2026-12-24T21:22:07.777Z,,62.109,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,18,2026-12-24T21:22:08.840Z,zai/glm-4.7-flash,13201.124,19,99,7.499,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,18,2026-12-24T21:22:23.041Z,,262.282,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,19,2026-12-24T21:22:24.304Z,gemini/gemini-3.5-flash-lite,692.836,15,1,1.443,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,19,2026-12-24T21:22:25.997Z,groq/openai/gpt-oss-20b,649.501,85,41,63.125,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,19,2026-12-24T21:22:27.647Z,,415.842,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (aa67d5f5-81ee-4081-90f2-8ce762141f99)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,19,2026-12-24T21:22:29.063Z,zai/glm-4.5-flash,12638.768,19,161,12.739,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,19,2026-12-24T21:22:42.702Z,,361.425,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,19,2026-12-24T21:22:44.064Z,,370.94,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h37m15.700581992s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,19,2026-12-24T21:22:45.435Z,groq/openai/gpt-oss-120b,353.613,85,29,82.01,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,19,2026-12-24T21:22:46.789Z,,97.387,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,19,2026-12-24T21:22:47.887Z,zai/glm-4.7-flash,5285.987,19,103,19.485,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,19,2026-12-24T21:22:54.173Z,,186.014,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,20,2026-12-24T21:22:55.360Z,gemini/gemini-3.5-flash-lite,1483.507,15,1,0.674,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,20,2026-12-24T21:22:57.843Z,groq/openai/gpt-oss-20b,140.012,85,41,292.832,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,20,2026-12-24T21:22:58.984Z,,305.441,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (a0e61d9e-b501-47ec-b30f-e8d9d2597eae)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,20,2026-12-24T21:23:00.289Z,zai/glm-4.5-flash,2813.735,19,110,39.094,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,20,2026-12-24T21:23:04.104Z,,163.499,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,20,2026-12-24T21:23:05.267Z,,284.423,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h36m54.633590869s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,20,2026-12-24T21:23:06.552Z,groq/openai/gpt-oss-120b,336.681,85,29,86.135,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,20,2026-12-24T21:23:07.889Z,,96.753,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,20,2026-12-24T21:23:08.986Z,zai/glm-4.7-flash,4363.398,19,94,21.543,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,20,2026-12-24T21:23:14.350Z,,115.357,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,21,2026-12-24T21:23:15.466Z,gemini/gemini-3.5-flash-lite,1657.313,15,1,0.603,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,21,2026-12-24T21:23:18.123Z,groq/openai/gpt-oss-20b,442.242,85,41,92.709,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,21,2026-12-24T21:23:19.566Z,,393.503,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (c3d3da34-473e-4243-abdd-e5ac7d258913)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,21,2026-12-24T21:23:20.959Z,zai/glm-4.5-flash,3229.074,19,107,33.136,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,21,2026-12-24T21:23:25.189Z,,204.213,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,21,2026-12-24T21:23:26.393Z,,246.013,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h36m33.499947884s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,21,2026-12-24T21:23:27.640Z,groq/openai/gpt-oss-120b,434.322,85,29,66.771,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,21,2026-12-24T21:23:29.074Z,,76.52,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,21,2026-12-24T21:23:30.151Z,zai/glm-4.7-flash,2226.949,19,118,52.987,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,21,2026-12-24T21:23:33.378Z,,205.099,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,22,2026-12-24T21:23:34.584Z,gemini/gemini-3.5-flash-lite,3598.996,15,1,0.278,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,22,2026-12-24T21:23:39.183Z,groq/openai/gpt-oss-20b,230.599,85,41,177.798,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,22,2026-12-24T21:23:40.414Z,,207.68,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (0911f7c6-f16d-463d-a5a5-c32fff111f11)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,22,2026-12-24T21:23:41.622Z,zai/glm-4.5-flash,3144.324,19,110,34.984,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,22,2026-12-24T21:23:45.766Z,,207.285,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,22,2026-12-24T21:23:46.974Z,,246.489,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h36m12.945830015s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,22,2026-12-24T21:23:48.221Z,groq/openai/gpt-oss-120b,553.581,85,29,52.386,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,22,2026-12-24T21:23:49.775Z,,82.672,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,22,2026-12-24T21:23:50.858Z,zai/glm-4.7-flash,5990.863,19,143,23.87,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,22,2026-12-24T21:23:57.849Z,,314.255,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,23,2026-12-24T21:23:59.164Z,gemini/gemini-3.5-flash-lite,2306.144,15,1,0.434,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,23,2026-12-24T21:24:02.470Z,groq/openai/gpt-oss-20b,432.439,85,41,94.811,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,23,2026-12-24T21:24:03.903Z,,218.087,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (83f038b0-9501-44dc-bc61-d77f9b8f707b)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,23,2026-12-24T21:24:05.121Z,zai/glm-4.5-flash,4440.332,19,161,36.259,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,23,2026-12-24T21:24:10.562Z,,164.21,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,23,2026-12-24T21:24:11.726Z,,244.681,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h35m48.167124516s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,23,2026-12-24T21:24:12.971Z,groq/openai/gpt-oss-120b,585.235,85,29,49.553,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,23,2026-12-24T21:24:14.557Z,,95.439,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,23,2026-12-24T21:24:15.653Z,zai/glm-4.7-flash,7120.844,19,94,13.201,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,23,2026-12-24T21:24:23.774Z,,300.349,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,24,2026-12-24T21:24:25.074Z,gemini/gemini-3.5-flash-lite,1359.742,15,1,0.735,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,24,2026-12-24T21:24:27.435Z,groq/openai/gpt-oss-20b,380.533,85,41,107.744,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,24,2026-12-24T21:24:28.815Z,,391.318,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (1c2a3446-1cb1-4715-b75a-aeb3468b5bed)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,24,2026-12-24T21:24:30.207Z,zai/glm-4.5-flash,4023.951,19,110,27.336,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,24,2026-12-24T21:24:35.231Z,,188.979,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,24,2026-12-24T21:24:36.420Z,,363.402,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h35m23.482098319s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,24,2026-12-24T21:24:37.784Z,groq/openai/gpt-oss-120b,449.318,85,29,64.542,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,24,2026-12-24T21:24:39.234Z,,97.221,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,24,2026-12-24T21:24:40.332Z,zai/glm-4.7-flash,13558.995,19,113,8.334,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,24,2026-12-24T21:24:54.891Z,,187.377,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,25,2026-12-24T21:24:56.078Z,gemini/gemini-3.5-flash-lite,3013.594,15,1,0.332,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,25,2026-12-24T21:25:00.092Z,groq/openai/gpt-oss-20b,257.392,85,41,159.29,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,25,2026-12-24T21:25:01.350Z,,344.156,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (e711a58f-5964-4c04-b79f-ead7cb4bebf5)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,25,2026-12-24T21:25:02.695Z,zai/glm-4.5-flash,2790.237,19,110,39.423,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,25,2026-12-24T21:25:06.485Z,,140.986,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,25,2026-12-24T21:25:07.627Z,,210.72,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h34m52.288660806s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,25,2026-12-24T21:25:08.838Z,groq/openai/gpt-oss-120b,222.089,85,29,130.578,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,25,2026-12-24T21:25:10.060Z,,95.595,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,25,2026-12-24T21:25:11.156Z,zai/glm-4.7-flash,12595.732,19,122,9.686,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,25,2026-12-24T21:25:24.752Z,,492.782,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,26,2026-12-24T21:25:26.245Z,gemini/gemini-3.5-flash-lite,831.586,15,1,1.203,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,26,2026-12-24T21:25:28.077Z,groq/openai/gpt-oss-20b,420.845,85,41,97.423,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,26,2026-12-24T21:25:29.498Z,,312.935,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (dc34b014-b0d1-4190-911d-61076df718b8)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,26,2026-12-24T21:25:30.811Z,zai/glm-4.5-flash,3845.068,19,110,28.608,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,26,2026-12-24T21:25:35.656Z,,282.76,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,26,2026-12-24T21:25:36.939Z,,245.603,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h34m22.960498986s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,26,2026-12-24T21:25:38.185Z,groq/openai/gpt-oss-120b,138.011,85,29,210.129,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,26,2026-12-24T21:25:39.324Z,,100.024,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,26,2026-12-24T21:25:40.424Z,zai/glm-4.7-flash,3440.505,19,115,33.425,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,26,2026-12-24T21:25:44.865Z,,115.032,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,27,2026-12-24T21:25:45.980Z,gemini/gemini-3.5-flash-lite,1137.718,15,1,0.879,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,27,2026-12-24T21:25:48.118Z,groq/openai/gpt-oss-20b,239.303,85,41,171.331,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,27,2026-12-24T21:25:49.358Z,,400.114,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (50e72d8f-7290-4d70-98bb-9ad468dccd44)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,27,2026-12-24T21:25:50.758Z,zai/glm-4.5-flash,3017.293,19,110,36.457,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,27,2026-12-24T21:25:54.776Z,,211.185,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,27,2026-12-24T21:25:55.987Z,,212.396,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h34m3.929136159s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"": "
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,27,2026-12-24T21:25:57.200Z,groq/openai/gpt-oss-120b,488.128,85,46,94.238,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,27,2026-12-24T21:25:58.688Z,,70.22,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,27,2026-12-24T21:25:59.759Z,zai/glm-4.7-flash,21441.863,19,116,5.41,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,27,2026-12-24T21:26:22.201Z,,159.383,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,28,2026-12-24T21:26:23.360Z,gemini/gemini-3.5-flash-lite,1819.421,15,1,0.55,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,28,2026-12-24T21:26:26.180Z,groq/openai/gpt-oss-20b,379.849,85,41,107.937,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,28,2026-12-24T21:26:27.560Z,,272.589,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (c6e9a4ce-9375-4904-9105-ac25a202e05f)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,28,2026-12-24T21:26:28.833Z,zai/glm-4.5-flash,4073.476,19,161,39.524,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,28,2026-12-24T21:26:33.906Z,,207.655,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,28,2026-12-24T21:26:35.114Z,,197.108,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h33m24.797615782s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,28,2026-12-24T21:26:36.312Z,groq/openai/gpt-oss-120b,390.723,85,46,117.73,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,28,2026-12-24T21:26:37.703Z,,102.213,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,28,2026-12-24T21:26:38.805Z,zai/glm-4.7-flash,13055.269,19,140,10.724,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,28,2026-12-24T21:26:52.861Z,,371.802,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,29,2026-12-24T21:26:54.233Z,gemini/gemini-3.5-flash-lite,3672.637,15,1,0.272,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,29,2026-12-24T21:26:58.906Z,groq/openai/gpt-oss-20b,420.505,85,41,97.502,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,29,2026-12-24T21:27:00.327Z,,308.36,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (8c2c52bf-41aa-478b-bb48-e69ffc790d69)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,29,2026-12-24T21:27:01.635Z,zai/glm-4.5-flash,4048.182,19,110,27.173,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,29,2026-12-24T21:27:06.684Z,,297.265,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,29,2026-12-24T21:27:07.981Z,,243.651,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h32m51.925801783s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"":"
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,29,2026-12-24T21:27:09.225Z,groq/openai/gpt-oss-120b,230.567,85,29,125.777,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,29,2026-12-24T21:27:10.456Z,,93.261,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,29,2026-12-24T21:27:11.550Z,zai/glm-4.7-flash,30596.143,19,104,3.399,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,29,2026-12-24T21:27:43.146Z,,179.699,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,gemini/gemini-3.5-flash-lite,gemini,1,8893a68335df836b3aefad3eecc53b3d8d87dfd24164f4d09a342ea670666cb5,30,2026-12-24T21:27:44.326Z,gemini/gemini-3.5-flash-lite,699.665,15,1,1.429,True,,
+cheap,albot-cheap,groq/openai/gpt-oss-20b,groq,2,1cb5f557211e1baee9fd096d93f6c8bc8682ad81487b1fbd22992fbeb10c2879,30,2026-12-24T21:27:46.026Z,groq/openai/gpt-oss-20b,214.219,85,41,191.393,True,,
+cheap,albot-cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,3,5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950,30,2026-12-24T21:27:47.240Z,,256.09,,,,False,,"litellm.BadRequestError: CloudflareException - {""errors"":[{""message"":""AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (d6722a20-060d-4666-83d0-629cecff9159)"",""code"":5028}],""success"":false,""result"":{},""messages"":[]}
+
+LiteLLM: model group '5344c20abf746f5254871870fbdf14429f2cc22787da5f82f3b2e08924e78950' failed with the error above. No fallback was attempted."
+cheap,albot-cheap,zai/glm-4.5-flash,zai,4,d5533543c141be38cedaadaa3e1d6beeb92f3ecfb9133335567a6592d0b946f8,30,2026-12-24T21:27:48.497Z,zai/glm-4.5-flash,3777.635,19,112,29.648,True,,
+cheap,albot-cheap,openrouter/openai/gpt-oss-20b:free,openrouter,5,3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea,30,2026-12-24T21:27:53.275Z,,147.057,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-20b
+
+LiteLLM: model group '3f3db9ec1aecd0db73d4290cb4ad3a62579478f2fd14801de0de5293b3a65fea' failed with the error above. No fallback was attempted."
+strong,albot-strong,gemini/gemini-3.8-flash,gemini,1,3481e0d3d80a7c404b0fa864ce1e15e9ce55f075bd3b297fe12263597dd6843b,30,2026-12-24T21:27:54.422Z,,187.335,,,,False,,"litellm.RateLimitError: litellm.RateLimitError: geminiException - {
+  ""error"": {
+    ""code"": 429,
+    ""message"": ""You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 10h32m5.499318339s."",
+    ""status"": ""RESOURCE_EXHAUSTED"",
+    ""details"": [
+      {
+        ""@type"": ""type.googleapis.com/google.rpc.Help"",
+        ""links"": [
+          {
+            ""description"": ""Learn more about Gemini API quotas"",
+            ""url"": ""https://aistudio.google.com/docs/rate-limits""
+          }
+        ]
+      },
+      {
+        ""@type"": "
+strong,albot-strong,groq/openai/gpt-oss-120b,groq,2,8186c41d42e04881605a965cf841f8fde033007ffb09eb6cd0db6d83cd3de555,30,2026-12-24T21:27:55.609Z,groq/openai/gpt-oss-120b,343.574,85,29,84.407,True,,
+strong,albot-strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,3,fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10,30,2026-12-24T21:27:56.953Z,,79.344,,,,False,,"litellm.AuthenticationError: AuthenticationError: Nvidia_nimException - The api_key client option must be set either by passing api_key to the client or by setting the NVIDIA_NIM_API_KEY environment variable
+
+LiteLLM: model group 'fb455db2d540294004a6d41f34992cfea65d6f4c3e94d2f0164cf88b52158a10' failed with the error above. No fallback was attempted."
+strong,albot-strong,zai/glm-4.7-flash,zai,4,969164c41fc485a42c254d0cf85d5bec9c2373f3f181f4924fa3df7020979c3c,30,2026-12-24T21:27:58.033Z,zai/glm-4.7-flash,21276.3,19,162,7.614,True,,
+strong,albot-strong,openrouter/openai/gpt-oss-120b:free,openrouter,5,b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f,30,2026-12-24T21:28:20.309Z,,264.883,,,,False,,"litellm.NotFoundError: NotFoundError: OpenrouterException - This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b
+
+LiteLLM: model group 'b24dd62b0e26a72e337d25179d9ff9b50106d2ba250dcbf45a2b5a43e919be7f' failed with the error above. No fallback was attempted."

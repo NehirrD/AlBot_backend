@@ -52,7 +52,7 @@ model_list:
   - model_name: albot-strong
     litellm_params:
       model: nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512
-      api_key: os.environ/NVIDIA_NIM_API_KEY
+      api_key: os.environ/NVIDIA_API_KEY
       order: 3
 
   # albot-strong: 4. Z.ai GLM-4.7-Flash
