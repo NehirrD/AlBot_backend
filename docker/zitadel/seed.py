@@ -5,7 +5,7 @@ and two users (a normal user and an admin). Things that already exist are never 
 so it is safe to run on every `docker compose up`.
 
 Zitadel generates the project ID and the client ID. The seed writes them to OUTPUT_FILE and
-the backend reads them from there (see core/config.py), so nobody copies IDs by hand.
+the local backend loads them from there, so nobody copies IDs by hand.
 """
 
 import os
@@ -150,7 +150,11 @@ class ZitadelSeeder:
         filters = [{"projectId": {"id": project_id}}, {"inUserIds": {"ids": [user_id]}}]
         service = "authorization.v2.AuthorizationService"
         found = self._call(f"{service}/ListAuthorizations", {"filters": filters})
-        if found.get("authorizations"):
+        if existing := found.get("authorizations"):
+            roles = {r["key"] for authorization in existing for r in authorization.get("roles", [])}
+            if role not in roles:
+                name = existing[0]["user"]["preferredLoginName"]
+                print(f"WARNING: user {name} exists without the role {role}. Not changed.")
             return
 
         print(f"Assigning role {role}")
@@ -201,7 +205,7 @@ def main() -> None:
             seeder.ensure_role_assignment(org_id, project_id, user_id, role)
 
     OUTPUT_FILE.write_text(
-        "# Written by the zitadel_seed service. Do not edit; these values win over .env.\n"
+        "# Written by the zitadel_seed service. Do not edit.\n"
         f"ZITADEL_PROJECT_ID={project_id}\n"
         f"ZITADEL_CLIENT_ID={client_id}\n"
     )

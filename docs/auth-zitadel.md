@@ -20,7 +20,14 @@ It runs on every `docker compose up`. It never changes something that already ex
 
 ### Where the project ID and client ID come from
 
-Zitadel generates both IDs, so they are different on every machine. The seed writes them to `.zitadel/seed.env` (ignored by git), and the backend reads that file at startup. **Values in that file win over `.env`**, so old IDs in `.env` do no harm. Without the file (for example on a server) the normal environment variables are used.
+Zitadel generates both IDs, so they are different on every machine. The seed writes them to `.zitadel/seed.env` (ignored by git), and the backend loads that file at startup:
+
+- **In Docker**, the `entrypoint` in `docker-compose.yml` loads it before the service starts.
+- **On your own machine** (`poetry run dev`), `core/config.py` reads it after `.env`.
+
+In both cases old IDs in `.env` do no harm.
+
+This is for development only. The Docker image contains no configuration: on a server everything comes from real environment variables, and the application never lets a file override them.
 
 The frontend gets the same values from `GET /auth/config`.
 
@@ -92,5 +99,6 @@ Start with `docker compose logs zitadel_seed`.
 | 401 `Invalid issuer` | `ZITADEL_ISSUER` must be the address the browser uses: `http://localhost:8080` |
 | 401 `Fail to fetch data from the url` | The API cannot reach Zitadel. In Docker, compose sets `ZITADEL_JWKS_URL`. On your own machine use `http://localhost:8080/oauth/v2/keys` |
 | 401 `Not enough segments` | The token is not a JWT. Send the access token of the `albot-spa` app |
+| `WARNING: user ... exists without the role` in the seed's log | The user already had other roles, and the seed does not change them. Add the role in the console under **Role Assignments** |
 | An admin gets 403 | The role is missing in the token. Check the `...:roles` scope and the user's role assignment |
 | `redirect_uri is missing` | The URI must match exactly. Use `localhost`, not `127.0.0.1` |

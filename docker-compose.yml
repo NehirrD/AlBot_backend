@@ -2,6 +2,13 @@ x-backend: &backend
   build: .
   image: albot-backend
   env_file: .env
+  # Development only: before the service's own command starts, load the Zitadel IDs written by
+  # zitadel_seed, so they replace old IDs from .env. ($$ is a literal $ in a compose file.)
+  entrypoint:
+    - sh
+    - -c
+    - 'if [ -f .zitadel/seed.env ]; then set -a; . ./.zitadel/seed.env; fi; exec "$$@"'
+    - --
   environment:
     PYTHONPATH: /app/src
     # Inside the compose network the services are reached by name, not via

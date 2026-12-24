@@ -1,17 +1,13 @@
-from pydantic_settings import (
-    BaseSettings,
-    DotEnvSettingsSource,
-    PydanticBaseSettingsSource,
-    SettingsConfigDict,
-)
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Written by the zitadel_seed compose service. It holds the project ID and client ID that the
-# local Zitadel generated. It exists only on developer machines, see docs/auth-zitadel.md.
-ZITADEL_SEED_FILE = ".zitadel/seed.env"
+# Real environment variables always win over these files; a later file wins over an earlier one.
+# The second file exists only on developer machines: the zitadel_seed compose service writes the
+# IDs of the local Zitadel there. See docs/auth-zitadel.md.
+ENV_FILES = (".env", ".zitadel/seed.env")
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILES, extra="ignore")
 
     ZITADEL_ISSUER: str
     ZITADEL_JWKS_URL: str
@@ -30,19 +26,6 @@ class Settings(BaseSettings):
 
     # Live run progress (pub/sub only). The default matches the redis service in docker-compose.yml.
     REDIS_URL: str = "redis://redis:6379/0"
-
-    @classmethod
-    def settings_customise_sources(
-        cls,
-        settings_cls: type[BaseSettings],
-        init_settings: PydanticBaseSettingsSource,
-        env_settings: PydanticBaseSettingsSource,
-        dotenv_settings: PydanticBaseSettingsSource,
-        file_secret_settings: PydanticBaseSettingsSource,
-    ) -> tuple[PydanticBaseSettingsSource, ...]:
-        # First source wins: the seed file beats stale IDs left in the environment or in .env.
-        seed_file = DotEnvSettingsSource(settings_cls, env_file=ZITADEL_SEED_FILE)
-        return init_settings, seed_file, env_settings, dotenv_settings, file_secret_settings
 
 
 class LLMSettings(BaseSettings):

@@ -49,3 +49,15 @@ def test_only_missing_roles_are_added():
     seeder.ensure_roles("p1")
 
     assert calls == ["ListProjectRoles", "AddProjectRole"]
+
+
+def test_existing_assignment_without_the_role_is_reported_but_not_changed(capsys):
+    calls = []
+    user = {"preferredLoginName": "admin"}
+    existing = {"authorizations": [{"user": user, "roles": [{"key": "user"}]}]}
+    seeder = seeder_with({"ListAuthorizations": existing}, calls)
+
+    seeder.ensure_role_assignment("org", "p1", "u1", "admin")
+
+    assert calls == ["ListAuthorizations"]
+    assert "user admin exists without the role admin" in capsys.readouterr().out
