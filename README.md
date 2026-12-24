@@ -35,8 +35,6 @@ Copy the example file and fill in the values:
 cp .env.example .env
 ```
 
-The Zitadel values (`ZITADEL_CLIENT_ID` and `ZITADEL_PROJECT_ID`) come from step 4 below.
-
 Never commit `.env`. It contains passwords.
 
 ### 3. Start Zitadel
@@ -44,32 +42,15 @@ Never commit `.env`. It contains passwords.
 Start only the services we need. Do not run `docker compose up` without names, because it will try to download every image.
 
 ```
-docker compose up -d db zitadel zitadel_login
+docker compose up -d db redis rabbitmq zitadel zitadel_login zitadel_seed
 docker compose ps
 ```
 
-Wait until `zitadel` is healthy (1-2 minutes on the first start).
+Wait until `zitadel` is healthy (1-2 minutes on the first start). `zitadel_seed` then creates the project, the login app, the roles and two test users, and exits. You do not need to open the Zitadel console. The test users are the `ZITADEL_USER_*` and `ZITADEL_ADMIN_*` values in your `.env`.
 
-### 4. Set up Zitadel (one time)
+If your Zitadel is older than `zitadel_seed`, see "Existing installation" in `docs/auth-zitadel.md`.
 
-Open the console: http://localhost:8080/ui/console
-
-Login: `zitadel-admin@zitadel.localhost` with the password `ZITADEL_ADMIN_PASSWORD` from your `.env` (the default is `Password1!`).
-
-Then:
-
-1. Create a project named `albot`. Turn on **Return user roles during authentication**.
-2. Add two roles to the project: `admin` and `user`.
-3. Create an application named `albot-web`: type **Web**, authentication method **PKCE**.
-4. Turn on **Development Mode**.
-5. Redirect URIs:
-   - `http://localhost:8000/docs/oauth2-redirect`
-   - `http://127.0.0.1:8000/docs/oauth2-redirect`
-6. In the token settings, set **Auth Token Type** to **JWT** and add the user roles to the access token.
-7. Create a test user (turn on "email verified") and give roles in **Role Assignments**: `admin` for the admin user, `user` for the test user.
-8. Copy the **Client ID** (from the application) and the **Project ID** (from the project) into your `.env`.
-
-### 5. Run the API
+### 4. Run the API
 
 With the virtual environment active, start the API with:
 
@@ -96,7 +77,7 @@ The agent runs one search job as a state machine: PLAN, COLLECT, VALIDATE, RANK.
 
 ### In Swagger
 
-Start the API (step 5), open http://localhost:8000/docs and call `POST /agent/run-demo`:
+Start the API (step 4), open http://localhost:8000/docs and call `POST /agent/run-demo`:
 
 ```json
 { "query": "render alabilen uygun fiyatlı laptop" }
@@ -141,9 +122,7 @@ docs/                      architecture.md, database.md
 | Problem | Solution |
 |---|---|
 | `docker` cannot connect to the engine | Start Docker Desktop and wait until it is running |
-| `redirect_uri is missing` | Add the exact redirect URI in the Zitadel application |
-| Roles are empty or the token is not a JWT | Check the application's token settings (JWT, add roles) |
-| `Invalid audience` or `Invalid issuer` | Check `ZITADEL_PROJECT_ID` and `ZITADEL_ISSUER` in `.env`, then restart the API |
+| Login fails, or every request returns 401 | See the troubleshooting table in `docs/auth-zitadel.md` |
 | Settings change has no effect | Restart uvicorn (the `.env` file is read only at startup) |
 | `ModuleNotFoundError: features` when running a script or test | Run scripts with `PYTHONPATH=src`. For tests, `pyproject.toml` needs `pythonpath = ["src"]` under `[tool.pytest.ini_options]` |
 | `cannot import name ...` pointing at an `__init__.py` | Package `__init__.py` files must be empty; remove old imports from them |

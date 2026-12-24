@@ -1,8 +1,13 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Real environment variables always win over these files; a later file wins over an earlier one.
+# The second file exists only on developer machines: the zitadel_seed compose service writes the
+# IDs of the local Zitadel there. See docs/auth-zitadel.md.
+ENV_FILES = (".env", ".zitadel/seed.env")
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILES, extra="ignore")
 
     ZITADEL_ISSUER: str
     ZITADEL_JWKS_URL: str
