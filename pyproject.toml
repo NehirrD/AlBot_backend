@@ -14,7 +14,7 @@ dependencies = [
     "httpx (>=0.28.1,<0.29.0)",
     "openai (>=2,<3)",
     "pydantic (>=2.14.2,<3.0.0)",
-    "faststream[rabbit] (>=0.7.9,<0.8)",
+    "faststream[cli,rabbit] (>=0.7.9,<0.8)",
     "redis (>=8.2.0,<9.0.0)",
 ]
 
