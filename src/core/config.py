@@ -7,7 +7,8 @@ ENV_FILES = (".env", ".zitadel/seed.env")
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ENV_FILES, extra="ignore")
+    # hide_input_in_errors: a startup error must not print parts of the secrets it did receive.
+    model_config = SettingsConfigDict(env_file=ENV_FILES, extra="ignore", hide_input_in_errors=True)
 
     ZITADEL_ISSUER: str
     ZITADEL_JWKS_URL: str
@@ -37,7 +38,7 @@ class Settings(BaseSettings):
 
 
 class LLMSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     LITELLM_PROXY_URL: str
     LITELLM_API_KEY: str
