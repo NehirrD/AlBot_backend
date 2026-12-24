@@ -106,15 +106,21 @@ async def get_run_events(
     return await facade.get_run_events(run_id, user.sub)
 
 
-@router.post("/runs/{run_id}/resume")
+@router.post(
+    "/runs/{run_id}/resume",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=StartRunResponse,
+)
 async def resume_run(
     run_id: UUID,
     user: CurrentUser = Depends(get_current_user),
     facade: AgentFacade = Depends(get_agent_facade),
 ):
-    """Rebuilds a crashed or failed job from the database and continues from its last step.
+    """Queues a failed run again and returns at once (202).
 
-    Owner only.
+    A worker continues it from its last step.
+
+    Owner only. 409 if the run is queued, running or completed.
     """
     return await facade.resume_run(run_id, user.sub)
 

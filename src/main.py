@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from core.config import settings
@@ -17,6 +18,8 @@ from core.rabbitmq import declare_topology, get_broker
 from core.redis import get_redis
 from features.agent.router import router as agent_router
 from features.auth.dependencies import CurrentUser, get_current_user, require_role
+from features.auth.router import router as auth_router
+from features.auth.zitadel import LOGIN_SCOPES
 
 
 @asynccontextmanager
@@ -38,14 +41,19 @@ app = FastAPI(
     swagger_ui_init_oauth={
         "clientId": settings.ZITADEL_CLIENT_ID,
         "usePkceWithAuthorizationCodeGrant": True,
-        "scopes": (
-            "openid profile email "
-            f"urn:zitadel:iam:org:project:id:{settings.ZITADEL_PROJECT_ID}:aud "
-            "urn:zitadel:iam:org:projects:roles"
-        ),
+        "scopes": LOGIN_SCOPES,
     },
 )
+# Lets the frontend, which runs on another origin, call the API from the browser.
+# allow_credentials stays off: login uses the Authorization header, not cookies.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type", "Last-Event-ID"],
+)
 app.include_router(agent_router)
+app.include_router(auth_router)
 
 
 @app.exception_handler(UnauthorizedError)

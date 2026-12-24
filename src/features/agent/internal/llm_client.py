@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Literal, TypeVar
@@ -10,6 +11,9 @@ from adapters.llm.llm_base import BaseLLMAdapter
 
 TModel = TypeVar("TModel", bound=BaseModel)
 LLMModel = Literal["albot-cheap", "albot-strong"]
+
+# Matches only when one markdown fence wraps the entire response.
+_WRAPPING_FENCE = re.compile(r"\s*```(?:json)?(.*)```\s*", re.DOTALL | re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -118,6 +122,12 @@ class LLMClient:
             response_format=response_format,
         )
 
+    @staticmethod
+    def _strip_code_fence(content: str) -> str:
+        """Some models wrap their JSON in ```json ... ``` even in JSON mode."""
+        match = _WRAPPING_FENCE.fullmatch(content)
+        return match.group(1) if match else content
+
     async def ask_text(
         self,
         model: LLMModel,
@@ -152,7 +162,7 @@ class LLMClient:
             )
             response = await self._generate(request, model, calls)
             try:
-                value = schema.model_validate_json(response.content)
+                value = schema.model_validate_json(self._strip_code_fence(response.content))
             except ValidationError as error:
                 last_error = error
                 if attempt == 0:

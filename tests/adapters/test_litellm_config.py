@@ -34,23 +34,43 @@ def test_alias_priority_chains_are_configured_in_order():
         (deployment["litellm_params"]["order"], deployment["litellm_params"]["model"])
         for deployment in deployments["albot-cheap"]
     ] == [
-        (1, "gemini/gemini-3.5-flash-lite"),
-        (2, "groq/openai/gpt-oss-20b"),
-        (3, "cloudflare/@cf/meta/llama-3.1-8b-instruct"),
-        (4, "zai/glm-4.5-flash"),
-        (5, "openrouter/openai/gpt-oss-20b:free"),
+        (1, "anthropic/claude-haiku-5-5"),
+        (2, "cloudflare/@cf/openai/gpt-oss-20b"),
+        (3, "zai/glm-4.5-flash"),
+        (4, "openrouter/nvidia/nemotron-3.5-super-vl:free"),
     ]
 
     assert [
         (deployment["litellm_params"]["order"], deployment["litellm_params"]["model"])
         for deployment in deployments["albot-strong"]
     ] == [
-        (1, "gemini/gemini-3.8-flash"),
-        (2, "groq/openai/gpt-oss-120b"),
-        (3, "nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512"),
-        (4, "zai/glm-4.7-flash"),
-        (5, "openrouter/openai/gpt-oss-120b:free"),
+        (1, "anthropic/claude-haiku-5-5"),
+        (2, "cloudflare/@cf/openai/gpt-oss-120b"),
+        (3, "zai/glm-4.5-flash"),
+        (4, "openrouter/nvidia/nemotron-3.5-super-vl:free"),
     ]
+
+
+def test_claude_deployments_drop_temperature():
+    # Claude Haiku 5.5 rejects a non-default temperature with HTTP 400.
+    for deployments in deployments_by_alias().values():
+        claude = deployments[0]["litellm_params"]
+        assert claude["model"].startswith("anthropic/")
+        assert claude["additional_drop_params"] == ["temperature"]
+
+
+def test_every_deployment_has_a_timeout():
+    for deployments in deployments_by_alias().values():
+        for deployment in deployments:
+            assert deployment["litellm_params"]["timeout"] > 0
+
+
+def test_only_the_last_resort_is_exempt_from_cooldown():
+    for deployments in deployments_by_alias().values():
+        cooldowns = [
+            deployment["litellm_params"].get("cooldown_time") for deployment in deployments
+        ]
+        assert cooldowns == [None] * (len(deployments) - 1) + [0]
 
 
 def test_provider_api_keys_are_read_from_environment():

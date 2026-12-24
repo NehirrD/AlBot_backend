@@ -28,7 +28,8 @@ class SearxngAdapter:
     def __init__(
         self,
         base_url: str | None = None,
-        timeout_seconds: float = 10.0,
+        # Longer than the engine timeout in docker/searxng/settings.yml (20 s).
+        timeout_seconds: float = 25.0,
         client: httpx.AsyncClient | None = None,
     ):
         # Creating an AsyncClient does not open a connection; that happens on the first request.

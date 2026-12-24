@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from features.agent.facade import AgentFacade
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
+from features.agent.internal.progress import RUN_FAILED, RUN_RESUMED
 from features.agent.models import RunStatus
 from features.agent.pipelines.egress import EgressPipeline
 from features.agent.pipelines.guards.max_length import MaxLengthGuard
@@ -33,8 +34,11 @@ class FakeRepository:
         self.claim_succeeds = claim_succeeds
         self.runs: dict[UUID, FakeRun] = {}
         self.messages: dict[UUID, str] = {}
+        self.attempt = 0  # attempt_count of every run in here
+        self.lease_ok = True  # answer of renew_lease; an exception is raised instead
+        self.renewals = 0
         self.claims: list[tuple[UUID, str, int]] = []
-        self.released: list[tuple[UUID, str]] = []
+        self.released: list[tuple[UUID, str | None]] = []
         self.failed: list[tuple[UUID, str]] = []
         self.owners: dict[UUID, str] = {}  # job id -> user sub
         self.journal: dict[UUID, list[dict]] = {}  # job id -> journal events
@@ -59,15 +63,26 @@ class FakeRepository:
         self.log.append("replay")
         return [e for e in self.journal.get(run_id, []) if e["seq"] > seq]
 
-    async def create_queued_run(self, session_id: UUID, user_message: str) -> UUID:
+    async def create_queued_run(
+        self, session_id: UUID, user_message: str, queue_seconds: int
+    ) -> UUID:
         run_id = uuid4()
         self.runs[run_id] = FakeRun(run_id, session_id)
         self.messages[run_id] = user_message
         return run_id
 
-    async def claim_run(self, run_id: UUID, worker_id: str, lease_seconds: int) -> bool:
-        self.claims.append((run_id, worker_id, lease_seconds))
-        return run_id in self.runs and self.claim_succeeds
+    async def claim_run(self, run_id: UUID, claim_id: str, lease_seconds: int) -> int | None:
+        self.claims.append((run_id, claim_id, lease_seconds))
+        if run_id not in self.runs or not self.claim_succeeds:
+            return None
+        self.attempt += 1
+        return self.attempt
+
+    async def renew_lease(self, run_id: UUID, claim_id: str, lease_seconds: int) -> bool:
+        self.renewals += 1
+        if isinstance(self.lease_ok, Exception):
+            raise self.lease_ok
+        return self.lease_ok
 
     async def get_run(self, run_id: UUID):
         return self.runs.get(run_id)
@@ -83,17 +98,26 @@ class FakeRepository:
         dossier.saved = 1
         return dossier
 
-    async def release_claim(self, run_id: UUID, worker_id: str) -> None:
-        self.released.append((run_id, worker_id))
+    async def release_claim(self, run_id: UUID, claim_id: str | None) -> None:
+        self.released.append((run_id, claim_id))
 
-    async def fail_run(self, run_id: UUID, error: str) -> bool:
+    async def fail_run(self, run_id: UUID, error: str) -> dict | None:
         self.failed.append((run_id, error))
         job = self.runs.get(run_id)
         if job is None or job.status not in (RunStatus.QUEUED, RunStatus.RUNNING):
-            return False
+            return None
         job.status = RunStatus.FAILED
         job.last_error = error
-        return True
+        return {"seq": 9, "kind": RUN_FAILED, "step": "plan", "public_message": "failed"}
+
+    async def requeue_stopped_run(
+        self, run_id: UUID, public_message: str, queue_seconds: int
+    ) -> dict | None:
+        job = self.runs[run_id]
+        if job.status in (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.COMPLETED):
+            return None
+        job.status = RunStatus.QUEUED
+        return {"seq": 10, "kind": RUN_RESUMED, "step": "plan", "public_message": public_message}
 
     async def public_events(self, run_id: UUID) -> list:
         return []
@@ -112,9 +136,7 @@ class FakeOrchestrator:
         self.error = error
         self.ran: list[UUID] = []
 
-    async def run(
-        self, dossier: ContextDossier, start: Step | None = None, after_step=None
-    ) -> Step:
+    async def run(self, dossier: ContextDossier, start: Step | None = None) -> Step:
         if self.error is not None:
             raise self.error
         self.ran.append(dossier.run_id)
@@ -122,10 +144,13 @@ class FakeOrchestrator:
 
 
 class FakePublisher:
-    def __init__(self):
+    def __init__(self, error: Exception | None = None):
+        self.error = error
         self.published: list[UUID] = []
 
     async def publish(self, run_id: UUID) -> None:
+        if self.error is not None:
+            raise self.error
         self.published.append(run_id)
 
 
@@ -178,10 +203,9 @@ class JournalRepository:
             self.log.append(f"journal:{event['seq']}")
             self.journal.append(dict(event))
         self.updates.append(values)
+        if values.get("recommendations") is not None:
+            self.recommendations = values["recommendations"]
         dossier.saved = len(dossier.events)
-
-    async def save_recommendations(self, run_id: UUID, recs: list[dict]) -> None:
-        self.recommendations = recs
 
 
 class FakeSessions:

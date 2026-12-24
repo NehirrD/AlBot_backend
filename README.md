@@ -2,14 +2,17 @@
 
 AlBot helps people find the right product. The user writes a request, for example "I want an affordable laptop for rendering". The system finds the minimum requirements for that job, searches the web, collects many products, and recommends the best 3-5.
 
-**Status: early development.** Login with Zitadel and role checks (user and admin) are working. The search agent exists as a skeleton: a state machine (PLAN, COLLECT, VALIDATE, RANK) that runs with a fake LLM and fake product data. The real LLM, web search, crawler, queue and database writes are not built yet.
+**Status: early development.** Login with Zitadel and role checks (user and admin) are working. The search agent is a state machine (PLAN, COLLECT, VALIDATE, RANK). Runs go through a RabbitMQ queue to background workers, use a real LLM and are stored in PostgreSQL; a run whose worker crashes is continued by another worker. The product data is still fake: web search and the crawler are not connected to the steps yet.
 
 ## Tech stack
 
 - API: FastAPI
 - Database: PostgreSQL (SQLAlchemy, Alembic)
 - Login and roles: Zitadel (JWT)
-- Later: RabbitMQ, Redis, SearXNG, Crawl4AI, LLM
+- Queue and workers: RabbitMQ (FastStream)
+- Live progress: Redis + SSE
+- LLM: LiteLLM proxy
+- Later: SearXNG, Crawl4AI
 
 More details are in `docs/architecture.md` and `docs/database.md`.
 
@@ -35,8 +38,6 @@ Copy the example file and fill in the values:
 cp .env.example .env
 ```
 
-The Zitadel values (`ZITADEL_CLIENT_ID` and `ZITADEL_PROJECT_ID`) come from step 4 below.
-
 Never commit `.env`. It contains passwords.
 
 ### 3. Start Zitadel
@@ -44,32 +45,15 @@ Never commit `.env`. It contains passwords.
 Start only the services we need. Do not run `docker compose up` without names, because it will try to download every image.
 
 ```
-docker compose up -d db zitadel zitadel_login
+docker compose up -d db redis rabbitmq zitadel zitadel_login zitadel_seed
 docker compose ps
 ```
 
-Wait until `zitadel` is healthy (1-2 minutes on the first start).
+Wait until `zitadel` is healthy (1-2 minutes on the first start). `zitadel_seed` then creates the project, the login app, the roles and two test users, and exits. You do not need to open the Zitadel console. The test users are the `ZITADEL_USER_*` and `ZITADEL_ADMIN_*` values in your `.env`.
 
-### 4. Set up Zitadel (one time)
+If your Zitadel is older than `zitadel_seed`, see "Existing installation" in `docs/auth-zitadel.md`.
 
-Open the console: http://localhost:8080/ui/console
-
-Login: `zitadel-admin@zitadel.localhost` with the password `ZITADEL_ADMIN_PASSWORD` from your `.env` (the default is `Password1!`).
-
-Then:
-
-1. Create a project named `albot`. Turn on **Return user roles during authentication**.
-2. Add two roles to the project: `admin` and `user`.
-3. Create an application named `albot-web`: type **Web**, authentication method **PKCE**.
-4. Turn on **Development Mode**.
-5. Redirect URIs:
-   - `http://localhost:8000/docs/oauth2-redirect`
-   - `http://127.0.0.1:8000/docs/oauth2-redirect`
-6. In the token settings, set **Auth Token Type** to **JWT** and add the user roles to the access token.
-7. Create a test user (turn on "email verified") and give roles in **Role Assignments**: `admin` for the admin user, `user` for the test user.
-8. Copy the **Client ID** (from the application) and the **Project ID** (from the project) into your `.env`.
-
-### 5. Run the API
+### 4. Run the API
 
 With the virtual environment active, start the API with:
 
@@ -90,13 +74,29 @@ To check your login, call `GET /me`. It returns your user id and roles. `GET /ad
 
 To test two users at the same time, use a normal browser window for one user and a private window for the other.
 
+### 5. Update the database and run a worker
+
+After every `git pull` that adds a migration:
+
+```
+poetry run alembic upgrade head
+```
+
+`POST /agent/runs` only queues a run. A worker executes it:
+
+```
+docker compose up -d agent_worker
+```
+
+Several workers can run at once. How they share the work, and what happens when one crashes, is explained in `docs/architecture.md`, "Lost runs".
+
 ## Try the agent skeleton
 
 The agent runs one search job as a state machine: PLAN, COLLECT, VALIDATE, RANK. For now it uses a fake LLM and 6 fake laptops, so it needs no internet, no Docker and no login.
 
 ### In Swagger
 
-Start the API (step 5), open http://localhost:8000/docs and call `POST /agent/run-demo`:
+Start the API (step 4), open http://localhost:8000/docs and call `POST /agent/run-demo`:
 
 ```json
 { "query": "render alabilen uygun fiyatlı laptop" }
@@ -141,9 +141,7 @@ docs/                      architecture.md, database.md
 | Problem | Solution |
 |---|---|
 | `docker` cannot connect to the engine | Start Docker Desktop and wait until it is running |
-| `redirect_uri is missing` | Add the exact redirect URI in the Zitadel application |
-| Roles are empty or the token is not a JWT | Check the application's token settings (JWT, add roles) |
-| `Invalid audience` or `Invalid issuer` | Check `ZITADEL_PROJECT_ID` and `ZITADEL_ISSUER` in `.env`, then restart the API |
+| Login fails, or every request returns 401 | See the troubleshooting table in `docs/auth-zitadel.md` |
 | Settings change has no effect | Restart uvicorn (the `.env` file is read only at startup) |
 | `ModuleNotFoundError: features` when running a script or test | Run scripts with `PYTHONPATH=src`. For tests, `pyproject.toml` needs `pythonpath = ["src"]` under `[tool.pytest.ini_options]` |
 | `cannot import name ...` pointing at an `__init__.py` | Package `__init__.py` files must be empty; remove old imports from them |

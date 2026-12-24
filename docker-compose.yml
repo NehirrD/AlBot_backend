@@ -1,7 +1,19 @@
+# Development only: starts the app and everything it needs on one machine, with local passwords.
+# Servers do not use this file. They run the image built from the Dockerfile with their own
+# environment variables; the worker is the same image started with
+# `faststream run workers.agent_worker:app`. See docs/docker.md.
+
 x-backend: &backend
   build: .
   image: albot-backend
   env_file: .env
+  # Development only: before the service's own command starts, load the Zitadel IDs written by
+  # zitadel_seed, so they replace old IDs from .env. ($$ is a literal $ in a compose file.)
+  entrypoint:
+    - sh
+    - -c
+    - 'if [ -f .zitadel/seed.env ]; then set -a; . ./.zitadel/seed.env; fi; exec "$$@"'
+    - --
   environment:
     PYTHONPATH: /app/src
     # Inside the compose network the services are reached by name, not via
@@ -10,11 +22,16 @@ x-backend: &backend
     RABBITMQ_URL: "amqp://${RABBITMQ_USER:-albot}:${RABBITMQ_PASSWORD:-albot_local_pw}@rabbitmq:5672/"
     REDIS_URL: redis://redis:6379/0
     SEARXNG_URL: http://searxng:8080
+    ZITADEL_JWKS_URL: http://zitadel:8080/oauth/v2/keys
+    CRAWL4AI_URL: http://crawl4ai:11235
+    CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-albot_local_crawl4ai_token}
     LITELLM_PROXY_URL: http://litellm:4000
     LITELLM_API_KEY: ${LITELLM_API_KEY:-}
     LITELLM_MODEL: ${LITELLM_MODEL:-albot-cheap}
   volumes:
     - ./src:/app/src
+    # Zitadel IDs written by zitadel_seed.
+    - ./.zitadel:/app/.zitadel:ro
   restart: unless-stopped
 
 services:
@@ -24,6 +41,8 @@ services:
     ports:
       - "${APP_PORT:-8000}:8000"
     depends_on:
+      zitadel_seed:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
       rabbitmq:
@@ -36,6 +55,9 @@ services:
   agent_worker:
     <<: *backend
     command: faststream run workers.agent_worker:app
+    # Longer than GRACEFUL_TIMEOUT_SECONDS (30 s, core/rabbitmq.py), or Docker kills the worker
+    # while it still waits for its run. The default is only 10 s.
+    stop_grace_period: 45s
     deploy:
       replicas: 2
     depends_on:
@@ -68,7 +90,6 @@ services:
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
-      GROQ_API_KEY: ${GROQ_API_KEY}
       DATABASE_URL: "postgresql://${LITELLM_DB_USER}:${LITELLM_DB_PASSWORD}@db:5432/${LITELLM_DB_NAME}"
 
     volumes:
@@ -122,25 +143,32 @@ services:
 
 
   searxng:
-    image: searxng/searxng:latest
+    image: searxng/searxng:2026.12.6-410179429
     ports:
-      - "${SEARXNG_PORT:-8081}:8080"
+      # Local only: the API has no login and the rate limiter is off.
+      - "127.0.0.1:${SEARXNG_PORT:-8081}:8080"
     volumes:
       - ./docker/searxng:/etc/searxng
     restart: unless-stopped
 
 
   crawl4ai:
-    image: unclecode/crawl4ai:latest
+    image: unclecode/crawl4ai:0.9.6
+    environment:
+      # Without a token Crawl4AI listens only on its own loopback and no other
+      # container can reach it. The default is for local use only.
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-albot_local_crawl4ai_token}
     ports:
-      - "${CRAWL4AI_PORT:-11235}:11235"
+      - "127.0.0.1:${CRAWL4AI_PORT:-11235}:11235"
     shm_size: 1gb
     deploy:
       resources:
         limits:
           memory: 4g
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:11235/health"]
+      # Uses the container's network address, not localhost: localhost also answers
+      # when the other containers cannot connect.
+      test: ["CMD-SHELL", "curl -f http://$$(hostname):11235/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -172,6 +200,13 @@ services:
       ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_USERNAME: login-client
       ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_NAME: Automatically Initialized IAM_LOGIN_CLIENT
       ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+
+      # Admin token for zitadel_seed. Zitadel creates it on the very first start only.
+      ZITADEL_FIRSTINSTANCE_PATPATH: /zitadel-data/admin.pat
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: albot-seed
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: Albot local seed
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+
       ZITADEL_OIDC_DEFAULTLOGINURLV2: http://localhost:3000/ui/v2/login/login?authRequest=
       ZITADEL_OIDC_DEFAULTLOGOUTURLV2: http://localhost:3000/ui/v2/login/logout?post_logout_redirect=
       ZITADEL_SAML_DEFAULTLOGINURLV2: http://localhost:3000/ui/v2/login/login?samlRequest=
@@ -204,6 +239,27 @@ services:
       CUSTOM_REQUEST_HEADERS: Host:localhost:${ZITADEL_PORT:-8080}
     volumes:
       - zitadel_data:/zitadel-data:ro
+    depends_on:
+      zitadel:
+        condition: service_healthy
+
+  # One-shot job: creates the Albot project, app, roles and test users in the local Zitadel,
+  # then exits. Safe to run again; it only adds what is missing. See docs/auth-zitadel.md.
+  zitadel_seed:
+    build: .
+    image: albot-backend
+    command: python /seed/seed.py
+    environment:
+      ZITADEL_API_URL: http://zitadel:8080
+      ZITADEL_PUBLIC_URL: http://${ZITADEL_DOMAIN:-localhost}:${ZITADEL_PORT:-8080}
+      ZITADEL_USER_USERNAME: ${ZITADEL_USER_USERNAME:-}
+      ZITADEL_USER_PASSWORD: ${ZITADEL_USER_PASSWORD:-}
+      ZITADEL_ADMIN_USERNAME: ${ZITADEL_ADMIN_USERNAME:-}
+      ZITADEL_ADMIN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD:-}
+    volumes:
+      - ./docker/zitadel:/seed:ro
+      - ./.zitadel:/app/.zitadel
+      - zitadel_data:/zitadel-data
     depends_on:
       zitadel:
         condition: service_healthy

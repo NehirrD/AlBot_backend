@@ -15,18 +15,23 @@ What happens to a message (see docs/architecture.md, "RabbitMQ rules"):
 | or the run already finished                 |                                          |
 | Permanent error: invalid payload, unknown   | mark the run failed (if it exists), ack  |
 | run                                         |                                          |
-| Transient error (DB down, network, ...)     | ``RejectMessage(requeue=True)``: retried |
-| Delivered ``MAX_DELIVERIES`` times          | RabbitMQ moves it to ``agent_runs.dlq``  |
+| Transient error (DB down, network, ...)     | pause, ack; the sweep publishes it again |
+| Delivered ``MAX_DELIVERIES`` times (the     | RabbitMQ moves it to ``agent_runs.dlq``  |
+| worker crashed before it could ack)         |                                          |
 | Message on ``agent_runs.dlq``               | mark the run failed, ack                 |
 
 Never nack: since RabbitMQ 4.3 a nack does not count as a delivery, so a poison
 message would loop forever instead of reaching the dead-letter queue.
+
+Every worker also runs the sweep (``sweep_forever``): it publishes runs again whose
+worker died or whose message got lost.
 
 The logic lives in ``process_run_requested`` / ``process_dead_letter`` so tests
 can call them with a fake facade. The two subscriber functions only add the
 FastStream wiring.
 """
 
+import asyncio
 import logging
 import os
 import socket
@@ -57,11 +62,19 @@ DEAD_LETTER_REASON = "dead-lettered after max deliveries"
 # delivery limit, so the run is marked failed and the message is acked.
 PERMANENT_ERRORS = (NotFoundError, ValidationError, ConflictError)
 
+# How often each worker looks for lost runs.
+SWEEP_SECONDS = 30
+
+# Pause after a transient error. Without it, a worker would empty the whole queue in a
+# moment while the database is down.
+RETRY_PAUSE_SECONDS = 5
+
 # Creating the broker and the app does not connect; `faststream run` does that.
 broker = create_broker()
 app = FastStream(broker)
 
 _facade: AgentFacade | None = None
+_sweep: asyncio.Task | None = None
 
 
 def get_facade() -> AgentFacade:
@@ -73,7 +86,7 @@ def get_facade() -> AgentFacade:
 
 
 def worker_id() -> str:
-    """Identifies this process in ``agent_runs.claimed_by``: hostname + pid."""
+    """Hostname + pid. ``agent_runs.claimed_by`` starts with it (execute_run adds a unique part)."""
     return f"{socket.gethostname()}:{os.getpid()}"
 
 
@@ -84,6 +97,27 @@ async def build_dependencies() -> None:
     get_facade()
 
 
+async def sweep_forever(facade: AgentFacade) -> None:
+    while True:
+        await asyncio.sleep(SWEEP_SECONDS)
+        try:
+            await facade.requeue_lost_runs()
+        except Exception:
+            logger.exception("sweep failed, trying again in %s s", SWEEP_SECONDS)
+
+
+@app.after_startup
+async def start_sweep() -> None:
+    global _sweep
+    _sweep = asyncio.create_task(sweep_forever(get_facade()))
+
+
+@app.on_shutdown
+async def stop_sweep() -> None:
+    if _sweep is not None:
+        _sweep.cancel()
+
+
 @app.after_shutdown
 async def close_redis() -> None:
     # The orchestrator publishes live progress to Redis (connects lazily on first publish).
@@ -91,7 +125,9 @@ async def close_redis() -> None:
 
 
 async def process_run_requested(raw: bytes, facade: AgentFacade, worker: str) -> None:
-    """Handles one ``agent_runs`` message. Returning = ack; RejectMessage = retry later."""
+    """Handles one ``agent_runs`` message. Always returns (= ack): the run row, not the
+    message, decides what happens next.
+    """
     try:
         run_id = RunRequested.model_validate_json(raw).run_id
     except PayloadError:
@@ -100,16 +136,18 @@ async def process_run_requested(raw: bytes, facade: AgentFacade, worker: str) ->
         return
 
     try:
-        final = await facade.execute_run(run_id, worker)
-    except PERMANENT_ERRORS as e:
-        logger.error("run=%s permanent error, not retrying: %s", run_id, e)
-        await _mark_failed(facade, run_id, str(e))
+        try:
+            final = await facade.execute_run(run_id, worker)
+        except PERMANENT_ERRORS as e:
+            logger.error("run=%s permanent error, not retrying: %s", run_id, e)
+            await facade.mark_run_failed(run_id, str(e))
+            return
+    except Exception:
+        # Most likely the database is briefly unavailable. (Step errors do not get here:
+        # the orchestrator marks the run failed itself.)
+        logger.exception("run=%s transient error, the sweep will publish it again", run_id)
+        await asyncio.sleep(RETRY_PAUSE_SECONDS)
         return
-    except Exception as e:
-        # Most likely the database or another service is briefly unavailable.
-        # (Step errors do not get here: the orchestrator marks the run failed itself.)
-        logger.exception("run=%s transient error, sending the message back to the queue", run_id)
-        raise RejectMessage(requeue=True) from e
 
     if final is None:
         logger.info(
@@ -127,18 +165,11 @@ async def process_dead_letter(raw: bytes, facade: AgentFacade) -> None:
         logger.error("agent_runs.dlq: invalid payload, dropping it: %r", raw[:200])
         return
     logger.error("run=%s %s", run_id, DEAD_LETTER_REASON)
-    await _mark_failed(facade, run_id, DEAD_LETTER_REASON)
-
-
-async def _mark_failed(facade: AgentFacade, run_id, reason: str) -> None:
-    """Marks the run failed (no-op if it does not exist or already finished).
-
-    If even that fails, the database is probably down: retry the message later.
-    """
     try:
-        await facade.mark_run_failed(run_id, reason)
+        await facade.mark_run_failed(run_id, DEAD_LETTER_REASON)
     except Exception as e:
         logger.exception("run=%s could not be marked failed, retrying later", run_id)
+        await asyncio.sleep(RETRY_PAUSE_SECONDS)
         raise RejectMessage(requeue=True) from e
 
 

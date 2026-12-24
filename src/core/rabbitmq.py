@@ -23,6 +23,7 @@ Constructing a ``RabbitBroker`` does not open a connection. Only ``connect()`` /
 ``start()`` do, so importing this module is safe in tests.
 """
 
+import asyncio
 from functools import cache
 from uuid import UUID
 
@@ -60,6 +61,14 @@ AGENT_RUNS_QUEUE = RabbitQueue(
 
 AGENT_RUNS_DLQ = RabbitQueue("agent_runs.dlq", durable=True)
 
+# How long a stopping worker waits for its current run. docker-compose.yml gives the
+# container a little longer (stop_grace_period) before it kills the process.
+GRACEFUL_TIMEOUT_SECONDS = 30
+
+# While RabbitMQ is down, aio-pika waits for the reconnect without a limit. A publish
+# happens inside an HTTP request, so it must give up.
+PUBLISH_TIMEOUT_SECONDS = 5
+
 # Prefetch 1: a worker holds at most one unacknowledged run at a time. A run is
 # long (minutes), so we do not want one busy worker to sit on queued runs that
 # an idle worker could take.
@@ -74,7 +83,7 @@ class RunRequested(BaseModel):
 
 def create_broker() -> RabbitBroker:
     """A new, not yet connected broker."""
-    return RabbitBroker(settings.RABBITMQ_URL)
+    return RabbitBroker(settings.RABBITMQ_URL, graceful_timeout=GRACEFUL_TIMEOUT_SECONDS)
 
 
 @cache
@@ -97,15 +106,16 @@ async def declare_topology(broker: RabbitBroker) -> None:
 
 
 class RunPublisher:
-    """Publishes ``RunRequested`` messages. The API side of the queue."""
+    """Publishes ``RunRequested`` messages: new runs (API) and lost runs (the worker's sweep)."""
 
     def __init__(self, broker: RabbitBroker):
         self.broker = broker
 
     async def publish(self, run_id: UUID) -> None:
-        await self.broker.publish(
-            RunRequested(run_id=run_id),
-            queue=AGENT_RUNS_QUEUE,
-            # survive a RabbitMQ restart (quorum queues store messages on disk anyway)
-            persist=True,
-        )
+        async with asyncio.timeout(PUBLISH_TIMEOUT_SECONDS):
+            await self.broker.publish(
+                RunRequested(run_id=run_id),
+                queue=AGENT_RUNS_QUEUE,
+                # survive a RabbitMQ restart (quorum queues store messages on disk anyway)
+                persist=True,
+            )

@@ -10,3 +10,12 @@ server:
   secret_key: "local_dev_secret_change_in_prod"
   limiter: false          # sadece iç ağdan çağrıldığı için kapalı
   image_proxy: false
+
+# Timeouts must stay in this order: engine (20 s) < SearxngAdapter (25 s) < ToolBox (30 s).
+# The first query after a start is slow (new TLS connections plus a token request),
+# so SearXNG's default of 3 s returned no results at all.
+engines:
+  - name: google cse
+    timeout: 20.0
+  - name: duckduckgo      # answers with a CAPTCHA, so it only adds waiting time
+    disabled: true

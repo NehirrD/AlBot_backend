@@ -1,0 +1,26 @@
+# Files that must not reach the image or the build context.
+
+# Local configuration and secrets
+**/.env
+**/.env.*
+.zitadel
+
+# Git
+.git
+.gitignore
+.git-blame-ignore-revs
+
+# Python caches and virtual environments
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.venv
+**/venv
+
+# Not needed at runtime
+tests
+docs
+.vscode
+.idea
