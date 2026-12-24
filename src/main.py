@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from core.config import settings
@@ -44,6 +45,14 @@ app = FastAPI(
             "urn:zitadel:iam:org:projects:roles"
         ),
     },
+)
+# Lets the frontend, which runs on another origin, call the API from the browser.
+# allow_credentials stays off: login uses the Authorization header, not cookies.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type", "Last-Event-ID"],
 )
 app.include_router(agent_router)
 
