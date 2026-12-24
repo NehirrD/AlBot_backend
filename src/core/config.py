@@ -11,6 +11,10 @@ class Settings(BaseSettings):
         str  # Tokenin aud kısmında bulunmalı - yoksa albot için üretilmemiş bri tokendir
     )
 
+    # Browser origins that may call the API. In `.env` write it as a JSON list:
+    # CORS_ORIGINS=["http://localhost:5173"]
+    CORS_ORIGINS: list[str] = ["http://localhost:5173"]
+
     database_url: str
     # DATABASE_URL: str
 
