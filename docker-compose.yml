@@ -10,11 +10,14 @@ x-backend: &backend
     RABBITMQ_URL: "amqp://${RABBITMQ_USER:-albot}:${RABBITMQ_PASSWORD:-albot_local_pw}@rabbitmq:5672/"
     REDIS_URL: redis://redis:6379/0
     SEARXNG_URL: http://searxng:8080
+    ZITADEL_JWKS_URL: http://zitadel:8080/oauth/v2/keys
     LITELLM_PROXY_URL: http://litellm:4000
     LITELLM_API_KEY: ${LITELLM_API_KEY:-}
     LITELLM_MODEL: ${LITELLM_MODEL:-albot-cheap}
   volumes:
     - ./src:/app/src
+    # Zitadel IDs written by zitadel_seed.
+    - ./.zitadel:/app/.zitadel:ro
   restart: unless-stopped
 
 services:
@@ -24,6 +27,8 @@ services:
     ports:
       - "${APP_PORT:-8000}:8000"
     depends_on:
+      zitadel_seed:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
       rabbitmq:
@@ -171,6 +176,13 @@ services:
       ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_USERNAME: login-client
       ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_NAME: Automatically Initialized IAM_LOGIN_CLIENT
       ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+
+      # Admin token for zitadel_seed. Zitadel creates it on the very first start only.
+      ZITADEL_FIRSTINSTANCE_PATPATH: /zitadel-data/admin.pat
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: albot-seed
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: Albot local seed
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+
       ZITADEL_OIDC_DEFAULTLOGINURLV2: http://localhost:3000/ui/v2/login/login?authRequest=
       ZITADEL_OIDC_DEFAULTLOGOUTURLV2: http://localhost:3000/ui/v2/login/logout?post_logout_redirect=
       ZITADEL_SAML_DEFAULTLOGINURLV2: http://localhost:3000/ui/v2/login/login?samlRequest=
@@ -203,6 +215,27 @@ services:
       CUSTOM_REQUEST_HEADERS: Host:localhost:${ZITADEL_PORT:-8080}
     volumes:
       - zitadel_data:/zitadel-data:ro
+    depends_on:
+      zitadel:
+        condition: service_healthy
+
+  # One-shot job: creates the Albot project, app, roles and test users in the local Zitadel,
+  # then exits. Safe to run again; it only adds what is missing. See docs/auth-zitadel.md.
+  zitadel_seed:
+    build: .
+    image: albot-backend
+    command: python /seed/seed.py
+    environment:
+      ZITADEL_API_URL: http://zitadel:8080
+      ZITADEL_PUBLIC_URL: http://${ZITADEL_DOMAIN:-localhost}:${ZITADEL_PORT:-8080}
+      ZITADEL_USER_USERNAME: ${ZITADEL_USER_USERNAME:-}
+      ZITADEL_USER_PASSWORD: ${ZITADEL_USER_PASSWORD:-}
+      ZITADEL_ADMIN_USERNAME: ${ZITADEL_ADMIN_USERNAME:-}
+      ZITADEL_ADMIN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD:-}
+    volumes:
+      - ./docker/zitadel:/seed:ro
+      - ./.zitadel:/app/.zitadel
+      - zitadel_data:/zitadel-data
     depends_on:
       zitadel:
         condition: service_healthy
