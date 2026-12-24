@@ -198,7 +198,7 @@ Still planned: prompts move from `internal/prompts.py` into the step files, and 
 
 `ctx` is the object every step receives. It is an instance of `StepContext` (defined in `internal/gateways.py`) and carries everything a step needs to do its work, the way `HttpContext` carries everything the code needs to handle one request. Today it has two fields: `llm` (`LLMClient`) and `dataset` (`FakeDataset`, six hard-coded laptops). The name `StepContext` was chosen because the object holds services, not tools: tools are what the LLM calls.
 
-The tool side exists separately: `internal/tool_box.py` has `ToolBox`, which looks up a tool by name, validates the LLM's arguments against the tool's `Args` model, and runs it with a timeout (default 20 s). It raises `UnknownToolError`, `InvalidToolArgsError` or `ToolTimeoutError`. `build_tool_box()` in `registration.py` creates it, but it is **not in `ctx` yet** and no step calls a tool. Tools reach adapters only through `ToolContext` (today one field: `searxng`).
+The tool side exists separately: `internal/tool_box.py` has `ToolBox`, which looks up a tool by name, validates the LLM's arguments against the tool's `Args` model, and runs it with a timeout (default 30 s). It raises `UnknownToolError`, `InvalidToolArgsError` or `ToolTimeoutError`. `build_tool_box()` in `registration.py` creates it, but it is **not in `ctx` yet** and no step calls a tool. Tools reach adapters only through `ToolContext` (today one field: `searxng`).
 
 ## 7. LLM
 
