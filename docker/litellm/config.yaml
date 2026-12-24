@@ -25,6 +25,9 @@ model_list:
     litellm_params:
       model: zai/glm-4.5-flash
       api_key: os.environ/ZAI_API_KEY
+      # LiteLLM does not list response_format as supported for zai and would reject
+      # our JSON-mode requests; Z.ai accepts it, so pass it through.
+      allowed_openai_params: ["response_format"]
       order: 4
 
   # albot-cheap: 5. OpenRouter GPT-OSS-20B Free
@@ -60,6 +63,8 @@ model_list:
     litellm_params:
       model: zai/glm-4.7-flash
       api_key: os.environ/ZAI_API_KEY
+      # Pass JSON mode through to Z.ai (see glm-4.5-flash above).
+      allowed_openai_params: ["response_format"]
       order: 4
 
   # albot-strong: 5. OpenRouter GPT-OSS-120B Free
