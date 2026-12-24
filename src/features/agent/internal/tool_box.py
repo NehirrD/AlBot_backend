@@ -27,7 +27,8 @@ class ToolTimeoutError(ToolError):
 
 
 class ToolBox:
-    def __init__(self, tools: list[BaseTool], ctx: ToolContext, timeout_seconds: float = 20.0):
+    # Longer than the adapter timeouts, so a slow service raises its own clear error first.
+    def __init__(self, tools: list[BaseTool], ctx: ToolContext, timeout_seconds: float = 30.0):
         self.tools: dict[str, BaseTool] = {}
         for tool in tools:
             if tool.name in self.tools:

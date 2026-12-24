@@ -121,9 +121,10 @@ services:
 
 
   searxng:
-    image: searxng/searxng:latest
+    image: searxng/searxng:2026.12.6-410179429
     ports:
-      - "${SEARXNG_PORT:-8081}:8080"
+      # Local only: the API has no login and the rate limiter is off.
+      - "127.0.0.1:${SEARXNG_PORT:-8081}:8080"
     volumes:
       - ./docker/searxng:/etc/searxng
     restart: unless-stopped
