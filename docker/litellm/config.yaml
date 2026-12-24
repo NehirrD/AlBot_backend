@@ -1,26 +1,37 @@
 model_list:
-  # albot-cheap: 1. Gemini Flash-Lite
+  # albot-cheap: 1. Claude Haiku 5.5
+  - model_name: albot-cheap
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      # Claude Haiku 5.5 rejects any non-default temperature and we always send one,
+      # so drop it for this deployment only.
+      additional_drop_params: ["temperature"]
+      reasoning_effort: low
+      order: 1
+
+  # albot-cheap: 2. Gemini Flash-Lite
   - model_name: albot-cheap
     litellm_params:
       model: gemini/gemini-3.5-flash-lite
       api_key: os.environ/GEMINI_API_KEY
-      order: 1
+      order: 2
 
-  # albot-cheap: 2. Groq GPT-OSS-20B
+  # albot-cheap: 3. Groq GPT-OSS-20B
   - model_name: albot-cheap
     litellm_params:
       model: groq/openai/gpt-oss-20b
       api_key: os.environ/GROQ_API_KEY
-      order: 2
+      order: 3
 
-  # albot-cheap: 3. Cloudflare Llama 3.1 8B
+  # albot-cheap: 4. Cloudflare Llama 3.1 8B
   - model_name: albot-cheap
     litellm_params:
       model: cloudflare/@cf/meta/llama-3.1-8b-instruct
       api_key: os.environ/CLOUDFLARE_API_KEY
-      order: 3
+      order: 4
 
-  # albot-cheap: 4. Z.ai GLM-4.5-Flash
+  # albot-cheap: 5. Z.ai GLM-4.5-Flash
   - model_name: albot-cheap
     litellm_params:
       model: zai/glm-4.5-flash
@@ -28,51 +39,61 @@ model_list:
       # LiteLLM does not list response_format as supported for zai and would reject
       # our JSON-mode requests; Z.ai accepts it, so pass it through.
       allowed_openai_params: ["response_format"]
-      order: 4
+      order: 5
 
-  # albot-cheap: 5. OpenRouter GPT-OSS-20B Free
+  # albot-cheap: 6. OpenRouter GPT-OSS-20B Free
   - model_name: albot-cheap
     litellm_params:
       model: openrouter/openai/gpt-oss-20b:free
       api_key: os.environ/OPENROUTER_API_KEY
-      order: 5
+      order: 6
 
-  # albot-strong: 1. Gemini Flash
+  # albot-strong: 1. Claude Haiku 5.5
+  - model_name: albot-strong
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      # Drop temperature (see albot-cheap above).
+      additional_drop_params: ["temperature"]
+      reasoning_effort: low
+      order: 1
+
+  # albot-strong: 2. Gemini Flash
   - model_name: albot-strong
     litellm_params:
       model: gemini/gemini-3.8-flash
       api_key: os.environ/GEMINI_API_KEY
-      order: 1
+      order: 2
 
-  # albot-strong: 2. Groq GPT-OSS-120B
+  # albot-strong: 3. Groq GPT-OSS-120B
   - model_name: albot-strong
     litellm_params:
       model: groq/openai/gpt-oss-120b
       api_key: os.environ/GROQ_API_KEY
-      order: 2
+      order: 3
 
-  # albot-strong: 3. NVIDIA Mistral Large 3
+  # albot-strong: 4. NVIDIA Mistral Large 3
   - model_name: albot-strong
     litellm_params:
       model: nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512
       api_key: os.environ/NVIDIA_NIM_API_KEY
-      order: 3
+      order: 4
 
-  # albot-strong: 4. Z.ai GLM-4.7-Flash
+  # albot-strong: 5. Z.ai GLM-4.7-Flash
   - model_name: albot-strong
     litellm_params:
       model: zai/glm-4.7-flash
       api_key: os.environ/ZAI_API_KEY
       # Pass JSON mode through to Z.ai (see glm-4.5-flash above).
       allowed_openai_params: ["response_format"]
-      order: 4
+      order: 5
 
-  # albot-strong: 5. OpenRouter GPT-OSS-120B Free
+  # albot-strong: 6. OpenRouter GPT-OSS-120B Free
   - model_name: albot-strong
     litellm_params:
       model: openrouter/openai/gpt-oss-120b:free
       api_key: os.environ/OPENROUTER_API_KEY
-      order: 5
+      order: 6
 
 router_settings:
   routing_strategy: simple-shuffle

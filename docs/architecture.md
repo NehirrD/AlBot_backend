@@ -208,9 +208,9 @@ The tool side exists separately: `internal/tool_box.py` has `ToolBox`, which loo
   - `albot-strong`: ranking and tool use.
 - Which real model sits behind each alias, and the provider priority, lives **only** in the LiteLLM config (`docker/litellm/config.yaml`). Changing a model must not change Python code.
 - Providers are tried in `order` order (lower `order` wins):
-  - `albot-cheap`: 1. Gemini `gemini-3.5-flash-lite`, 2. Groq `gpt-oss-20b`, 3. Cloudflare `llama-3.1-8b-instruct`, 4. Z.ai `glm-4.5-flash`, 5. OpenRouter `gpt-oss-20b:free`.
-  - `albot-strong`: 1. Gemini `gemini-3.8-flash`, 2. Groq `gpt-oss-120b`, 3. NVIDIA NIM `mistral-large-3-675b-instruct-2512`, 4. Z.ai `glm-4.7-flash`, 5. OpenRouter `gpt-oss-120b:free`.
-- LiteLLM reads provider API keys from environment variables (`GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_API_KEY`, `ZAI_API_KEY`, `NVIDIA_NIM_API_KEY`, `OPENROUTER_API_KEY`).
+  - `albot-cheap`: 1. Claude `claude-haiku-5-5`, 2. Gemini `gemini-3.5-flash-lite`, 3. Groq `gpt-oss-20b`, 4. Cloudflare `llama-3.1-8b-instruct`, 5. Z.ai `glm-4.5-flash`, 6. OpenRouter `gpt-oss-20b:free`.
+  - `albot-strong`: 1. Claude `claude-haiku-5-5`, 2. Gemini `gemini-3.8-flash`, 3. Groq `gpt-oss-120b`, 4. NVIDIA NIM `mistral-large-3-675b-instruct-2512`, 5. Z.ai `glm-4.7-flash`, 6. OpenRouter `gpt-oss-120b:free`.
+- LiteLLM reads provider API keys from environment variables (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_API_KEY`, `ZAI_API_KEY`, `NVIDIA_NIM_API_KEY`, `OPENROUTER_API_KEY`).
 - Router settings: `routing_strategy: simple-shuffle`, `num_retries: 0`, `allowed_fails: 0`, `cooldown_time: 30` (seconds).
 - `general_settings` stores models in the `litellm` database (`store_model_in_db: true`) using `LITELLM_MASTER_KEY`.
 
