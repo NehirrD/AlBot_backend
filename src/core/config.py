@@ -23,17 +23,17 @@ class Settings(BaseSettings):
     database_url: str
     # DATABASE_URL: str
 
-    SEARXNG_URL: str = "http://searxng:8080"
+    # No defaults for addresses and credentials: a missing variable must stop the app at startup.
+    # docker-compose.yml sets the local values; docs/docker.md lists every variable.
+    SEARXNG_URL: str
 
-    # The defaults match the crawl4ai service in docker-compose.yml (local use only).
-    CRAWL4AI_URL: str = "http://crawl4ai:11235"
-    CRAWL4AI_API_TOKEN: str = "albot_local_crawl4ai_token"
+    CRAWL4AI_URL: str
+    CRAWL4AI_API_TOKEN: str
 
-    # The default matches the rabbitmq service in docker-compose.yml.
-    RABBITMQ_URL: str = "amqp://albot:albot_local_pw@rabbitmq:5672/"
+    RABBITMQ_URL: str
 
-    # Live run progress (pub/sub only). The default matches the redis service in docker-compose.yml.
-    REDIS_URL: str = "redis://redis:6379/0"
+    # Live run progress (pub/sub only).
+    REDIS_URL: str
 
 
 class LLMSettings(BaseSettings):
