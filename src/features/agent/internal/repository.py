@@ -9,16 +9,20 @@ from sqlalchemy import Update, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from core.database import SessionLocal
+from core.exceptions import ConflictError
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.progress import DEFAULT_FAILED_REASON, RUN_FAILED, RUN_RESUMED
 from features.agent.internal.run_state import RunState
 from features.agent.models import AgentRun, ContextLog, Recommendation, RunStatus
 from features.auth.models import User
 from features.catalog.models import Product
-from features.chat.models import ChatSession
+from features.chat.models import ChatSession, MessageRole
+from features.chat.repository import add_message, lock_session
 
 # Statuses of a run that still has work to do.
 ACTIVE_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING)
+# Shown to the user (409).
+CHAT_BUSY = "Bu sohbette devam eden bir arama var. Lütfen bitmesini bekle."
 
 
 class CheckpointError(Exception):
@@ -43,14 +47,16 @@ class AgentRepository:
     async def create_queued_run(
         self, session_id: UUID, user_message: str, queue_seconds: int
     ) -> UUID:
-        """Creates a job with status ``queued`` plus its first journal row, in one transaction.
+        """Saves the user's chat message, a ``queued`` run and its first journal row together.
 
         The worker rebuilds the run from the database (``load_dossier``), and
         ``load_dossier`` reads the user's query from the ``user_message`` event.
         So that event must exist before the run id is published.
         If no worker claims the run within ``queue_seconds``, the sweep publishes it again.
+        Raises ConflictError if the chat already has an active run.
         """
-        async with SessionLocal() as db:
+        async with SessionLocal() as db, db.begin():
+            chat = await self._lock_idle_session(db, session_id)
             job = AgentRun(
                 session_id=session_id,
                 status=RunStatus.QUEUED,
@@ -58,6 +64,9 @@ class AgentRepository:
             )
             db.add(job)
             await db.flush()  # sends the INSERT so job.id is known
+            job.trigger_message_id = await add_message(
+                db, chat, MessageRole.USER, user_message, job.id
+            )
             db.add(
                 ContextLog(
                     session_id=session_id,
@@ -72,9 +81,23 @@ class AgentRepository:
                     data={},
                 )
             )
-            run_id = job.id
-            await db.commit()
-            return run_id
+            return job.id
+
+    @staticmethod
+    async def _lock_idle_session(db, session_id: UUID) -> ChatSession:
+        """Locks the session, or raises ConflictError if one of its runs is active.
+
+        A run only becomes active under this lock, so a chat never has two active runs.
+        """
+        chat = await lock_session(db, session_id)
+        active = await db.scalar(
+            select(AgentRun.id)
+            .where(AgentRun.session_id == session_id, AgentRun.status.in_(ACTIVE_STATUSES))
+            .limit(1)
+        )
+        if active is not None:
+            raise ConflictError(CHAT_BUSY)
+        return chat
 
     @staticmethod
     def claim_statement(run_id: UUID, claim_id: str, lease_seconds: int) -> Update:
@@ -252,11 +275,13 @@ class AgentRepository:
         """Puts a failed run back to ``queued`` with fresh attempts, and journals it.
 
         Returns the journal event to publish. None = the run is active or completed.
+        Raises ConflictError if another run of the chat is active.
         """
         async with SessionLocal() as db, db.begin():
             run = await db.get(AgentRun, run_id, with_for_update=True)
             if run is None or run.status in (*ACTIVE_STATUSES, RunStatus.COMPLETED):
                 return None
+            await self._lock_idle_session(db, run.session_id)
             run.status = RunStatus.QUEUED
             run.claimed_by = None
             run.lease_until = func.now() + timedelta(seconds=queue_seconds)
@@ -323,7 +348,9 @@ class AgentRepository:
     ) -> None:
         """Writes the new journal events and the run row in ONE transaction and ONE commit.
         If it crashes halfway, either both are written or neither.
-        The final checkpoint also carries the recommendations, so they always match the status.
+        The final checkpoint also carries the recommendations and writes the assistant's chat
+        message, so they always match the status. A run completes only once, so there is
+        exactly one such message. A failed run gets none: a resume may still complete it.
         Raises ClaimLostError and writes nothing if this claim no longer owns the run.
         dossier.saved only moves forward after the commit succeeded.
         """
@@ -348,11 +375,18 @@ class AgentRepository:
                         AgentRun.claimed_by == dossier.claim_id,
                     )
                     .values(**values)
-                    .returning(AgentRun.id)
+                    .returning(AgentRun.id, AgentRun.trigger_message_id)
                     .execution_options(synchronize_session=False)
                 )
-                if owned.scalar_one_or_none() is None:
+                run = owned.one_or_none()
+                if run is None:
                     raise ClaimLostError(f"run {dossier.run_id} is owned by another claim")
+                # A run without a user message (run-demo) gets no answer in the chat either.
+                if status == RunStatus.COMPLETED and run.trigger_message_id is not None:
+                    chat = await lock_session(db, dossier.session_id)
+                    await add_message(
+                        db, chat, MessageRole.ASSISTANT, dossier.answer, dossier.run_id
+                    )
                 for e in new_events:
                     db.add(
                         ContextLog(

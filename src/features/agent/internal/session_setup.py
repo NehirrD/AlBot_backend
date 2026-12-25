@@ -3,9 +3,9 @@ from uuid import UUID
 from sqlalchemy import select
 
 from core.database import SessionLocal
-from core.exceptions import NotFoundError
 from features.auth.models import User
 from features.chat.models import ChatSession
+from features.chat.repository import check_session_owner
 
 
 async def ensure_session(sub: str, email: str | None, session_id: UUID | None = None) -> UUID:
@@ -18,16 +18,8 @@ async def ensure_session(sub: str, email: str | None, session_id: UUID | None = 
     """
     async with SessionLocal() as db:
         if session_id is not None:
-            owned = (
-                await db.execute(
-                    select(ChatSession.id)
-                    .join(User, User.id == ChatSession.user_id)
-                    .where(ChatSession.id == session_id, User.external_auth_id == sub)
-                )
-            ).scalar_one_or_none()
-            if owned is None:
-                raise NotFoundError("Session not found")
-            return owned
+            await check_session_owner(db, session_id, sub)
+            return session_id
 
         user = (
             await db.execute(select(User).where(User.external_auth_id == sub))
@@ -38,6 +30,7 @@ async def ensure_session(sub: str, email: str | None, session_id: UUID | None = 
             db.add(user)
             await db.flush()
 
+        # The first message replaces this title, so only run-demo sessions keep it.
         chat = ChatSession(user_id=user.id, title="Demo sohbet")
         db.add(chat)
         await db.flush()

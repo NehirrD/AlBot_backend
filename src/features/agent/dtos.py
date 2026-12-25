@@ -5,8 +5,9 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.dtos import JsonDecimal
-from features.agent.models import RunStatus
+from features.agent.models import Recommendation, RunStatus
 from features.catalog.dtos import ProductResponse
+from features.catalog.models import Product
 
 
 # users message: input
@@ -50,6 +51,15 @@ class RecommendationResponse(BaseModel):
     score: JsonDecimal | None = None
     reason: str | None = None  # why this one- text written by the LLM
     product: ProductResponse
+
+    @classmethod
+    def from_rows(cls, rec: Recommendation, product: Product) -> "RecommendationResponse":
+        return cls(
+            rank=rec.rank,
+            score=rec.score,
+            reason=rec.reason,
+            product=ProductResponse.model_validate(product),
+        )
 
 
 # Finished job response with 3 - 5 product list

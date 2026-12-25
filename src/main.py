@@ -20,6 +20,7 @@ from features.agent.router import router as agent_router
 from features.auth.dependencies import CurrentUser, get_current_user, require_role
 from features.auth.router import router as auth_router
 from features.auth.zitadel import LOGIN_SCOPES
+from features.chat.router import router as chat_router
 
 
 @asynccontextmanager
@@ -54,6 +55,7 @@ app.add_middleware(
 )
 app.include_router(agent_router)
 app.include_router(auth_router)
+app.include_router(chat_router)
 
 
 @app.exception_handler(UnauthorizedError)
