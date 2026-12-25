@@ -11,7 +11,12 @@ The HTTP contract between the Albot backend and the Vue frontend. The frontend c
 - `POST /agent/runs/{run_id}/resume`
 - `GET /agent/runs/{run_id}/history` (the stored list of public events)
 
-The sessions endpoints do not exist yet. When the backend catches up, it will match this document. If something here must change, we change this document first.
+The chat history endpoints are served without the `/api` prefix too:
+
+- `GET /sessions`
+- `GET /sessions/{session_id}/messages`
+
+When the backend catches up, it will match this document. If something here must change, we change this document first.
 ## 1. General rules
 
 - Base path: `/api`.
@@ -43,7 +48,7 @@ All endpoints use the same error body:
 | `401` | Token missing, expired or invalid. |
 | `403` | Token is valid but the role is not allowed (e.g. a `user` calling an admin endpoint). |
 | `404` | The resource does not exist **or belongs to another user**. |
-| `409` | The request does not fit the current state, e.g. resuming a run that is still running. |
+| `409` | The request does not fit the current state, e.g. sending a message while the chat still has an active run. |
 | `422` | The request body is invalid, or the ingress pipeline rejected the message. |
 
 ### Ownership
@@ -70,6 +75,8 @@ Sends one user message and starts an agent run. The run is processed in the back
 | `message` | string | The user's text. Required. |
 | `session_id` | UUID or `null` | `null` starts a new chat session. A UUID continues an existing one. |
 
+The message is saved in the chat together with the run. The first message of a chat also becomes its title.
+
 **Response `202 Accepted`**
 
 ```json
@@ -81,6 +88,14 @@ Sends one user message and starts an agent run. The run is processed in the back
 ```
 
 Next step for the client: open `GET /api/runs/{run_id}/events`.
+
+**Response `409` (the chat is busy)**
+
+A chat has at most one active (`queued` or `running`) run. Nothing is saved. Show `detail` to the user, and disable the send button while a run is active.
+
+```json
+{ "detail": "Bu sohbette devam eden bir arama var. Lütfen bitmesini bekle." }
+```
 
 **Response `422` (ingress rejected the message)**
 
@@ -95,6 +110,7 @@ Other example reasons: banned content, daily quota reached, budget exceeded, sus
 | `202` | Run created and queued. If the queue is down for a moment, the run starts a few minutes later by itself. |
 | `401` / `403` | See section 1. |
 | `404` | `session_id` given but not found or not yours. |
+| `409` | The chat already has an active run. |
 | `422` | Invalid body, or rejected by the ingress pipeline. |
 
 ## 3. `GET /api/runs/{run_id}`: run status
@@ -129,7 +145,7 @@ Status codes: `200`, `401`, `404`.
 
 **Auth:** Bearer JWT. Owner only.
 
-Call this after the SSE `result` event, or any time later (e.g. when the user reopens the chat on another device). The result is stored, so the answer is always the same.
+Call this after the SSE `result` event, or any time later. To reopen a whole chat, use section 7 instead: it already contains the recommendations. The result is stored, so the answer is always the same.
 
 **Response `200`**
 
@@ -203,7 +219,7 @@ Puts a failed run back in the queue. A worker continues it from the step that fa
 |---|---|
 | `202` | Queued again. |
 | `401` / `404` | See section 1. |
-| `409` | The run is queued, running or already completed. |
+| `409` | The run is queued, running or already completed, or another run of the same chat is active. |
 
 ## 5. `GET /api/runs/{run_id}/events`: live progress (SSE)
 
@@ -316,18 +332,25 @@ Status codes (before the stream starts): `200`, `401`, `404`.
 
 ## 6. `GET /api/sessions`: chat list
 
-**Auth:** Bearer JWT. Returns only the caller's sessions, newest first (by `updated_at`).
+**Auth:** Bearer JWT. Returns only the caller's sessions, newest first (by `updated_at`, which changes with every new message). Sessions without messages are left out.
+
+| Query parameter | Default | Notes |
+|---|---|---|
+| `limit` | 50 | 1 to 100. |
+| `offset` | 0 | How many sessions to skip. |
 
 **Response `200`**
 
 ```json
 [
-  { "id": "b2e4d6f8-1a3c-4e5f-8a9b-0c1d2e3f4a5b", "title": "Kurgu için laptop", "updated_at": "2026-12-08T10:15:45Z" },
-  { "id": "e1d2c3b4-a596-4877-8a9b-cadbecfd0e1f", "title": "Çalışma masası önerisi", "updated_at": "2026-12-05T19:02:11Z" }
+  { "id": "b2e4d6f8-1a3c-4e5f-8a9b-0c1d2e3f4a5b", "title": "Kurgu için laptop arıyorum", "updated_at": "2026-12-08T10:15:45Z" },
+  { "id": "e1d2c3b4-a596-4877-8a9b-cadbecfd0e1f", "title": "Çalışma masası önerir misin?", "updated_at": "2026-12-05T19:02:11Z" }
 ]
 ```
 
-Status codes: `200`, `401`.
+`title` is the first message of the chat on one line, at most 80 characters (a longer one ends with "…").
+
+Status codes: `200`, `401`, `422` (invalid `limit` or `offset`).
 
 ## 7. `GET /api/sessions/{session_id}/messages`: messages of one chat
 
@@ -341,6 +364,9 @@ Status codes: `200`, `401`.
     "id": "1f2e3d4c-5b6a-4798-8a7b-6c5d4e3f2a1b",
     "role": "user",
     "content": "Video kurgu ve biraz oyun için 45.000 TL altında bir laptop arıyorum, en az 16 GB RAM olsun.",
+    "run_id": "6f1c2a9e-3b7d-4e21-9a0f-2c8d5b1e7a44",
+    "run_status": "completed",
+    "recommendations": [],
     "created_at": "2026-12-08T10:15:30Z"
   },
   {
@@ -348,13 +374,23 @@ Status codes: `200`, `401`.
     "role": "assistant",
     "content": "İşte sana en uygun 3 laptop:",
     "run_id": "6f1c2a9e-3b7d-4e21-9a0f-2c8d5b1e7a44",
+    "run_status": "completed",
+    "recommendations": [ { "rank": 1, "score": 92, "reason": "...", "product": { "id": "...", "title": "..." } } ],
     "created_at": "2026-12-08T10:15:45Z"
   }
 ]
 ```
 
-- `run_id` is present on assistant messages produced by a run. Use it to load the product cards with `GET /api/runs/{run_id}/result`.
-- `run_id` may also be present on the user message that started the run.
+- `run_id` is the run that the user message started, or that wrote the assistant message.
+- `run_status` is the status of that run right now.
+- `recommendations` holds the product cards of an assistant message, with the same item shape as section 4. It is `[]` on user messages. One request is enough to reopen a chat.
+- The assistant message is saved when the run completes. Until then, look at `run_status` of the user message:
+
+| `run_status` | What the client does |
+|---|---|
+| `queued`, `running` | Follow the run with `GET /api/runs/{run_id}/events`. |
+| `failed` | There is no assistant message. Offer "try again" (`POST /api/runs/{run_id}/resume`). |
+| `completed` | The assistant message is in the list. |
 
 Status codes: `200`, `401`, `404`.
 
@@ -443,7 +479,9 @@ export interface ChatMessage {
   id: UUID;
   role: "user" | "assistant";
   content: string;
-  run_id?: UUID;
+  run_id: UUID | null;
+  run_status: RunStatus | null;
+  recommendations: Recommendation[]; // [] on user messages
   created_at: ISODateTime;
 }
 ```
@@ -467,6 +505,7 @@ Also mock these cases, because they will happen:
 
 - **Failure:** after the second progress event, send `failed` with `{ "reason": "Şu anda mağazalara ulaşamıyorum. Lütfen birkaç dakika sonra tekrar dene." }`.
 - **Rejection:** `POST /api/runs` with a message longer than 2000 characters returns `422 { "detail": "Mesaj çok uzun. En fazla 2000 karakter gönderebilirsin." }`.
+- **Busy chat:** `POST /api/runs` with the `session_id` of a chat whose run is still active returns `409 { "detail": "Bu sohbette devam eden bir arama var. Lütfen bitmesini bekle." }`.
 - **No match:** `result`, then the result endpoint returns `"recommendations": []`. Show a "nothing matched, try changing your request" message.
 - **Reconnect:** drop the stream after seq 6 and reopen with `Last-Event-ID: 6`; the mock should continue from seq 8.
 

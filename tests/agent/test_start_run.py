@@ -13,6 +13,7 @@ from faststream.rabbit.testing import TestRabbitBroker
 from core.exceptions import ConflictError, NotFoundError, ValidationError
 from core.rabbitmq import AGENT_RUNS_QUEUE, RunPublisher, RunRequested, create_broker
 from features.agent import registration
+from features.agent.internal.repository import CHAT_BUSY
 from features.agent.models import RunStatus
 from features.auth.dependencies import CurrentUser, get_current_user
 from tests.agent.fakes import (
@@ -140,6 +141,22 @@ def test_post_runs_returns_422_when_ingress_blocks():
         app.dependency_overrides.clear()
 
     assert response.status_code == 422
+    assert publisher.published == []
+
+
+@pytest.mark.parametrize("path", ["/agent/runs", "/agent/runs/{id}/resume"])
+def test_a_chat_with_an_active_run_gives_409_and_publishes_nothing(path):
+    repository, publisher = FakeRepository(), FakePublisher()
+    run_id = repository.add_run(status=RunStatus.FAILED)
+    repository.chat_busy = True
+    app = _override(make_facade(repository=repository, publisher=publisher))
+    try:
+        response = TestClient(app).post(path.format(id=run_id), json={"message": "laptop"})
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": CHAT_BUSY}
     assert publisher.published == []
 
 

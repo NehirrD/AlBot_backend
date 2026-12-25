@@ -4,6 +4,9 @@ from uuid import UUID
 from features.agent.internal.fsm import Step
 from features.agent.internal.run_state import RunState
 
+# The assistant's chat message when RANK has no text to show (e.g. a guard blocked it).
+DEFAULT_ANSWER = "Aramanı tamamladım."
+
 
 @dataclass
 class ContextDossier:
@@ -19,6 +22,17 @@ class ContextDossier:
     @property
     def round(self) -> int:
         return self.state.round
+
+    @property
+    def answer(self) -> str:
+        """The assistant's chat message: what the last finished RANK step told the user.
+
+        Read from the journal, so it is egress-checked and also there after a crash.
+        """
+        for event in reversed(self.events):
+            if event["kind"] == "step_finished" and event["step"] == Step.RANK:
+                return event["public_message"] or DEFAULT_ANSWER
+        return DEFAULT_ANSWER
 
     def add(
         self,

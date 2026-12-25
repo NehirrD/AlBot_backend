@@ -116,7 +116,7 @@ Individual messages in a chat.
 |---|---|
 | `session_id` | Which chat |
 | `role` | Who wrote it: `user`, `assistant`, `system`, `tool` |
-| `content` | Message content (JSON: plain text or product cards) |
+| `content` | Message content (JSON: `{"type": "text", "text": "..."}`). Product cards are read from `recommendations` |
 | `sequence` | Order inside the chat. `(session_id, sequence)` is unique |
 | `token_count` | Size of the message, used to fit the context budget |
 | `is_deleted` | Soft delete: hide instead of really deleting |

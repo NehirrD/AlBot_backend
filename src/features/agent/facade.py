@@ -26,7 +26,6 @@ from features.agent.models import AgentRun, ContextLog, RunStatus
 from features.agent.pipelines.base import GuardPayload
 from features.agent.pipelines.egress import EgressPipeline
 from features.agent.pipelines.ingress import IngressPipeline
-from features.catalog.dtos import ProductResponse
 
 if TYPE_CHECKING:
     from core.rabbitmq import RunPublisher
@@ -95,7 +94,7 @@ class AgentFacade:
         """Checks the message, stores a queued run and publishes its id. Does not wait for the run.
 
         Order matters: ingress first, so a blocked message creates nothing and
-        publishes nothing.
+        publishes nothing. Raises ConflictError if the chat already has an active run.
         """
         text = await self._check_message(message, user.sub)
         session_id = await self.session_setup(user.sub, user.email, session_id)
@@ -289,6 +288,7 @@ class AgentFacade:
 
         Owner only. The ownership check comes before the status check, so a
         stranger gets 404 and never learns whether the job is completed.
+        Raises ConflictError if this run, or another run of the chat, is active.
         """
         job = await self._get_owned_run(run_id, user_sub)
         event = await self.repository.requeue_stopped_run(
@@ -307,15 +307,7 @@ class AgentFacade:
         """
         job = await self._get_owned_run(run_id, user_sub)
         rows = await self.repository.get_recommendations(run_id)
-        recs = [
-            RecommendationResponse(
-                rank=rec.rank,
-                score=rec.score,
-                reason=rec.reason,
-                product=ProductResponse.model_validate(product),
-            )
-            for rec, product in rows
-        ]
+        recs = [RecommendationResponse.from_rows(rec, product) for rec, product in rows]
         return RunResultResponse(
             **RunResponse.model_validate(job).model_dump(), recommendations=recs
         )

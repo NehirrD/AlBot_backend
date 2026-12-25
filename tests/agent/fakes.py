@@ -4,10 +4,12 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+from core.exceptions import ConflictError
 from features.agent.facade import AgentFacade
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
 from features.agent.internal.progress import RUN_FAILED, RUN_RESUMED
+from features.agent.internal.repository import CHAT_BUSY
 from features.agent.models import RunStatus
 from features.agent.pipelines.egress import EgressPipeline
 from features.agent.pipelines.guards.max_length import MaxLengthGuard
@@ -34,6 +36,7 @@ class FakeRepository:
         self.claim_succeeds = claim_succeeds
         self.runs: dict[UUID, FakeRun] = {}
         self.messages: dict[UUID, str] = {}
+        self.chat_busy = False  # True: another run of the chat is active
         self.attempt = 0  # attempt_count of every run in here
         self.lease_ok = True  # answer of renew_lease; an exception is raised instead
         self.renewals = 0
@@ -66,6 +69,8 @@ class FakeRepository:
     async def create_queued_run(
         self, session_id: UUID, user_message: str, queue_seconds: int
     ) -> UUID:
+        if self.chat_busy:
+            raise ConflictError(CHAT_BUSY)
         run_id = uuid4()
         self.runs[run_id] = FakeRun(run_id, session_id)
         self.messages[run_id] = user_message
@@ -116,6 +121,8 @@ class FakeRepository:
         job = self.runs[run_id]
         if job.status in (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.COMPLETED):
             return None
+        if self.chat_busy:
+            raise ConflictError(CHAT_BUSY)
         job.status = RunStatus.QUEUED
         return {"seq": 10, "kind": RUN_RESUMED, "step": "plan", "public_message": public_message}
 

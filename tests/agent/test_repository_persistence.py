@@ -6,16 +6,21 @@ from uuid import uuid4
 
 import pytest
 
-from features.agent.internal.context_dossier import ContextDossier
+from features.agent.internal.context_dossier import DEFAULT_ANSWER, ContextDossier
+from features.agent.internal.fsm import Step
 from features.agent.internal.repository import AgentRepository, ClaimLostError
-from features.agent.models import ContextLog
+from features.agent.models import ContextLog, RunStatus
+from features.chat.models import ChatMessage, ChatSession, MessageRole
 
 
 class FakeSession:
     """Records the rows and statements of one save_checkpoint transaction."""
 
-    def __init__(self, owned: bool = True):
+    def __init__(self, owned: bool = True, trigger_message_id=None):
         self.owned = owned  # False: the UPDATE of the run row matches nothing
+        self.trigger_message_id = trigger_message_id  # None: the run has no user message
+        self.chat = ChatSession(id=uuid4(), title="laptop")
+        self.locked = []  # ids of the chat sessions locked with FOR UPDATE
         self.rows = []
         self.statements = []
         self.transactions = 0
@@ -25,7 +30,20 @@ class FakeSession:
 
     async def execute(self, statement):
         self.statements.append(statement)
-        return SimpleNamespace(scalar_one_or_none=lambda: "run id" if self.owned else None)
+        run = SimpleNamespace(id="run id", trigger_message_id=self.trigger_message_id)
+        return SimpleNamespace(one_or_none=lambda: run if self.owned else None)
+
+    async def get_one(self, model, row_id, with_for_update=False):
+        assert model is ChatSession and with_for_update
+        assert self.rows == []  # locked before any journal row (see lock_session)
+        self.locked.append(row_id)
+        return self.chat
+
+    async def scalar(self, statement):
+        return 1  # the last sequence: the user's message
+
+    async def flush(self):
+        pass
 
     @asynccontextmanager
     async def begin(self):
@@ -45,7 +63,7 @@ def make_dossier(events):
     return dossier
 
 
-def run_checkpoint(monkeypatch, dossier, session=None):
+def run_checkpoint(monkeypatch, dossier, session=None, **values):
     session = session or FakeSession()
 
     @asynccontextmanager
@@ -53,7 +71,7 @@ def run_checkpoint(monkeypatch, dossier, session=None):
         yield session
 
     monkeypatch.setattr("features.agent.internal.repository.SessionLocal", session_context)
-    asyncio.run(AgentRepository().save_checkpoint(dossier))
+    asyncio.run(AgentRepository().save_checkpoint(dossier, **values))
     return session
 
 
@@ -236,3 +254,60 @@ def test_checkpoint_of_a_lost_claim_writes_nothing(monkeypatch):
     where = str(statement.whereclause)
     assert "claimed_by" in where and "status" in where
     assert dossier.saved == 0
+
+
+# ---- the assistant's chat message ----
+
+
+def ranked_dossier(public_message) -> ContextDossier:
+    dossier = ContextDossier(uuid4(), uuid4(), "test query")
+    dossier.add("step_finished", "orchestrator", Step.PLAN, public_message="plan bitti")
+    dossier.add("step_finished", "orchestrator", Step.RANK, public_message=public_message)
+    dossier.add("run_completed", "orchestrator", Step.DONE)
+    return dossier
+
+
+def chat_messages(session) -> list[ChatMessage]:
+    return [row for row in session.rows if isinstance(row, ChatMessage)]
+
+
+@pytest.mark.parametrize(
+    "public_message,expected",
+    [
+        ("İşte sana en uygun 2 laptop:", "İşte sana en uygun 2 laptop:"),
+        (None, DEFAULT_ANSWER),  # a guard blocked it
+    ],
+)
+def test_completed_run_writes_the_assistant_message(monkeypatch, public_message, expected):
+    dossier = ranked_dossier(public_message)
+    session = FakeSession(trigger_message_id=uuid4())
+
+    run_checkpoint(monkeypatch, dossier, session, status=RunStatus.COMPLETED)
+
+    [message] = chat_messages(session)
+    assert message.role == MessageRole.ASSISTANT
+    assert message.content == {"type": "text", "text": expected}
+    assert message.sequence == 2
+    assert message.meta == {"run_id": str(dossier.run_id)}
+    assert session.locked == [dossier.session_id]
+    assert session.transactions == 1  # together with the status and the journal
+
+
+def test_answer_of_a_run_without_a_rank_step_is_the_default():
+    assert ContextDossier(uuid4(), uuid4(), "test query").answer == DEFAULT_ANSWER
+
+
+@pytest.mark.parametrize(
+    "status,trigger_message_id",
+    [
+        (RunStatus.FAILED, uuid4()),  # a resume may still complete it
+        (RunStatus.RUNNING, uuid4()),
+        (RunStatus.COMPLETED, None),  # run-demo
+    ],
+)
+def test_other_checkpoints_write_no_chat_message(monkeypatch, status, trigger_message_id):
+    session = FakeSession(trigger_message_id=trigger_message_id)
+
+    run_checkpoint(monkeypatch, ranked_dossier("bitti"), session, status=status)
+
+    assert chat_messages(session) == [] and session.locked == []
