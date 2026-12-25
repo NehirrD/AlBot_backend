@@ -89,7 +89,7 @@ RabbitMQ may deliver the same message twice (worker crash, network drop, requeue
 
 3. **One shared solution for idempotency.** Do not invent a fix per step. The shared rule is:
    - every write that belongs to a step goes into the **same transaction** as that step's checkpoint (section 4), so a step is either fully saved or not saved at all;
-   - the final checkpoint writes the recommendations, the `completed` status and the `run_completed` event together, so they never disagree;
+   - the final checkpoint writes the recommendations, the assistant's chat message, the `completed` status and the `run_completed` event together, so they never disagree;
    - rows shared between runs (products) use a natural unique key and `INSERT ... ON CONFLICT` (`(source, external_id)`);
    - journal rows are keyed by `(run_id, seq)`, which is already unique.
 
@@ -115,6 +115,7 @@ Good to know:
 - **Waiting in a busy queue is not "lost".** A queued run gets a lease of 5 minutes, so it is published again at most once per 5 minutes. The extra message is harmless: only one claim succeeds. `FOR UPDATE SKIP LOCKED` keeps two sweeping workers from taking the same run.
 - **A step must not block the event loop** (long CPU work, blocking I/O): the heartbeat runs in the same loop and would stop too.
 - **Shutdown:** on `docker stop` the worker takes no new message and waits up to 30 seconds for its run (`GRACEFUL_TIMEOUT_SECONDS`). Then it releases the claim and exits, and the sweep of another worker continues the run. Docker must wait longer than that (`stop_grace_period: 45s`); its default of 10 seconds kills the worker.
+- **One active run per chat.** Starting and resuming a run lock the `chat_sessions` row and refuse (`409`) if another run of the chat is `queued` or `running`. Lock order everywhere: run row first, then session row, then journal rows.
 - **Resume** (`POST /agent/runs/{id}/resume`) puts a failed run back in the queue with `attempt_count` 0. It does not run anything itself.
 - `POST /agent/run-demo` runs the whole agent **inside the HTTP request**, without queue or claim. Its lease is NULL, so the sweep ignores it. If the API process dies, a demo run stays `running`.
 
@@ -330,7 +331,7 @@ Each base file also explains this in its docstring.
 |---|---|---|
 | `auth` | Verifies Zitadel tokens, exposes the current user and role checks. Owns the `users` table. | Implemented |
 | `agent` | Owns the lifecycle of one run: FSM, steps, tools, categories, pipelines, journal. | Partly |
-| `chat` | Chat sessions and messages. | Models only; router and SSE are empty stubs |
+| `chat` | Chat sessions and messages. `GET /sessions` and `GET /sessions/{id}/messages`. | History implemented; `sse.py` is an empty stub (SSE lives in `agent`) |
 | `catalog` | Products, categories, favorites. | Models, partial repository |
 | `search` | Search tables (`dtos.py`, `models.py`). The old clients are gone; SearXNG now lives in `src/adapters/searxng/`. | Being folded into `adapters/` and `agent` |
 | `admin` | Endpoints for the Refine panel. | Stub |
@@ -358,7 +359,7 @@ Example of logic that belongs in a profile and nowhere else: the furniture profi
 ```
 Client  --POST /agent/run-demo {query}-->  FastAPI (JWT checked)
         AgentFacade.run_demo: IngressPipeline (block -> 422)
-        ensure demo chat session, create agent_runs row
+        ensure demo chat session (no chat messages), create agent_runs row
         Orchestrator runs PLAN -> COLLECT (FakeDataset) -> VALIDATE -> RANK  (inside the request)
         recommendations saved
 Client  <--200 {run_id, final_step, recommendations, events}--
@@ -405,7 +406,7 @@ sequenceDiagram
 
     C->>A: POST /api/runs {message, session_id}
     A->>A: IngressPipeline (may reject with 422)
-    A->>P: insert agent_runs (status=queued)
+    A->>P: insert user message + agent_runs (status=queued)
     A->>Q: publish {run_id}
     A-->>C: 202 {run_id, session_id, status: queued}
     C->>A: GET /api/runs/{run_id}/events (SSE)
@@ -419,13 +420,20 @@ sequenceDiagram
         R-->>A: progress
         A-->>C: SSE progress
     end
-    W->>P: save recommendations, status=completed
+    W->>P: save recommendations + assistant message, status=completed
     W->>R: publish result
     A-->>C: SSE result {run_id}
     C->>A: GET /api/runs/{run_id}/result
 ```
 
 The result is stored in PostgreSQL, so the client can fetch it again at any time, from any device.
+
+### Chat history (implemented)
+
+- **User message:** saved in the same transaction as the run (`create_queued_run`), after the ingress pipeline.
+- **Assistant message:** saved in the final checkpoint of a completed run, so there is exactly one, however often the run was retried. Its text is the public message of the last RANK step (already egress-checked).
+- **A failed run has no assistant message**, because a resume may still complete it. The client sees `run_status: "failed"` on the user message.
+- `run-demo` writes no messages.
 
 ## 11. Steps and transitions
 
@@ -501,8 +509,8 @@ router.py  ->  facade.py / service  ->  domain logic
 
 ### Features do not import each other's internals
 
-1. **Domain events** through `core/events.py`. Example: when a run finishes, a handler in `chat` adds the assistant message.
-2. **Facades.** A feature exposes what others may call in `facade.py`. Nobody imports another feature's `internal/`. Other features never import `agent`; `agent` reaches them through `ctx`. This prevents circular imports.
+1. **Domain events** through `core/events.py` (planned), for reactions that may happen a moment later. Data that must be saved together does not use events: the agent repository calls the functions in `chat/repository.py` with its own `db` session, so a message and its run share one transaction.
+2. **Facades.** A feature exposes what others may call in `facade.py`. Nobody imports another feature's `internal/`. Other features never import `agent`'s logic (`chat` reads its `models.py` and `dtos.py` for the history); `agent` reaches them through `ctx`. This prevents circular imports.
 
 ## 15. Errors
 
@@ -514,8 +522,8 @@ Services raise framework-independent errors from `core/exceptions.py`. `main.py`
 |---|---|---|
 | `UnauthorizedError` | 401 | `auth` (token missing or invalid) |
 | `ForbiddenError` | 403 | `auth` (role insufficient) |
-| `NotFoundError` | 404 | `AgentFacade.get_run`, `get_run_events`, `get_run_result`, `resume_run` (run missing or not yours), `open_run_events` |
-| `ConflictError` | 409 | `AgentFacade.resume_run` on a queued, running or completed run |
+| `NotFoundError` | 404 | `AgentFacade.get_run`, `get_run_events`, `get_run_result`, `resume_run` (run missing or not yours), `open_run_events`; `chat` (session missing or not yours) |
+| `ConflictError` | 409 | `AgentFacade.resume_run` on a queued, running or completed run; `start_run` and `resume_run` when another run of the chat is active |
 | `ValidationError` | 422 | `AgentFacade.run_demo` and `start_run` when the ingress pipeline blocks |
 
 `core.exceptions.ValidationError` is not the same class as `pydantic.ValidationError`. Every response body is `{"detail": "<message>"}`. The router never raises `HTTPException` itself.
