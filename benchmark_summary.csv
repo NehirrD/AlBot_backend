@@ -1,0 +1,13 @@
+scope,alias_group,configured_model,provider,attempts,successes,success_rate_pct,avg_latency_ms,min_latency_ms,max_latency_ms,p50_latency_ms,p95_latency_ms,avg_tokens_per_second
+alias,cheap,,,50,29,58.0,1821.01,203.343,4907.722,1232.178,4473.508,52.188
+alias,strong,,,50,23,46.0,13756.921,197.598,76281.64,4317.395,66214.749,46.911
+model,cheap,gemini/gemini-3.5-flash-lite,gemini,10,10,100.0,1381.734,407.105,3790.041,919.692,3416.812,1.35
+model,cheap,groq/openai/gpt-oss-20b,groq,10,9,90.0,338.292,203.343,418.241,316.438,415.951,127.418
+model,cheap,cloudflare/@cf/meta/llama-3.1-8b-instruct,cloudflare,10,0,0.0,,,,,,
+model,cheap,zai/glm-4.5-flash,zai,10,10,100.0,3594.734,2760.031,4907.722,3124.119,4730.047,35.319
+model,cheap,openrouter/openai/gpt-oss-20b:free,openrouter,10,0,0.0,,,,,,
+model,strong,gemini/gemini-3.8-flash,gemini,10,4,40.0,54883.075,26154.282,76281.64,58548.189,75059.102,1.767
+model,strong,groq/openai/gpt-oss-120b,groq,10,9,90.0,340.833,197.598,496.322,314.027,465.782,98.066
+model,strong,nvidia_nim/mistralai/mistral-large-3-675b-instruct-2512,nvidia_nim,10,0,0.0,,,,,,
+model,strong,zai/glm-4.7-flash,zai,10,10,100.0,9380.94,2875.024,21042.36,6966.02,20608.583,18.928
+model,strong,openrouter/openai/gpt-oss-120b:free,openrouter,10,0,0.0,,,,,,
