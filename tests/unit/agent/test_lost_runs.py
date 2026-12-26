@@ -8,7 +8,7 @@ from features.agent import facade as facade_module
 from features.agent.internal.fsm import Step
 from features.agent.internal.repository import ClaimLostError
 from features.agent.models import RunStatus
-from tests.agent.fakes import FakeOrchestrator, FakeProgressBus, FakeRepository, make_facade
+from tests.unit.agent.fakes import FakeOrchestrator, FakeProgressBus, FakeRepository, make_facade
 
 WORKER = "host-a:123"
 

@@ -16,7 +16,7 @@ from features.agent import registration
 from features.agent.internal.repository import CHAT_BUSY
 from features.agent.models import RunStatus
 from features.auth.dependencies import CurrentUser, get_current_user
-from tests.agent.fakes import (
+from tests.unit.agent.fakes import (
     FakeOrchestrator,
     FakeProgressBus,
     FakePublisher,

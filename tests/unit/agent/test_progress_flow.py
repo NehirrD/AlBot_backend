@@ -23,8 +23,8 @@ from features.agent.models import RunStatus
 from features.agent.pipelines.guards.banned_words import WORD_MASK
 from features.agent.pipelines.guards.pii_masking import EMAIL_MASK
 from features.auth.dependencies import CurrentUser, get_current_user
-from tests.agent.fakes import FakeProgressBus, FakeRepository, JournalRepository, make_facade
-from tests.agent.test_orchestrator_smoke import FakeLLM
+from tests.unit.agent.fakes import FakeProgressBus, FakeRepository, JournalRepository, make_facade
+from tests.unit.agent.test_orchestrator_smoke import FakeLLM
 
 
 class LeakyLLM(FakeLLM):
