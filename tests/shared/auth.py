@@ -6,6 +6,7 @@ authentication itself (``tests/unit/auth``) may build tokens or skip this module
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
@@ -14,7 +15,9 @@ from features.agent.registration import get_agent_facade
 from features.auth.dependencies import CurrentUser, get_current_user
 
 
-def make_user(sub: str) -> CurrentUser:
+def make_user(sub: str | None = None) -> CurrentUser:
+    """A user as the token describes them. Without ``sub``: somebody no other test uses."""
+    sub = sub or uuid4().hex
     return CurrentUser(sub=sub, email=f"{sub}@example.com", roles={"user"})
 
 

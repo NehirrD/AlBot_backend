@@ -5,6 +5,9 @@ from pathlib import Path
 
 import pytest
 
+# Active for the whole run: no test can connect to a database it did not start.
+import tests.shared.database_guard  # noqa: F401
+
 _DUMMY_ENV = {
     "ZITADEL_ISSUER": "http://zitadel.test",
     "ZITADEL_JWKS_URL": "http://zitadel.test/oauth/v2/keys",
