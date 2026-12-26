@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 
 from core.database import SessionLocal
 from features.auth.models import User
@@ -21,17 +22,21 @@ async def ensure_session(sub: str, email: str | None, session_id: UUID | None = 
             await check_session_owner(db, session_id, sub)
             return session_id
 
-        user = (
-            await db.execute(select(User).where(User.external_auth_id == sub))
-        ).scalar_one_or_none()
-
-        if user is None:
-            user = User(external_auth_id=sub, email=email or f"{sub}@unknown.local")
-            db.add(user)
-            await db.flush()
+        find_user = select(User.id).where(User.external_auth_id == sub)
+        user_id = await db.scalar(find_user)
+        if user_id is None:
+            # Two first requests may get here at once: the second insert waits for the first
+            # and then does nothing. No conflict target, because both the id and the email
+            # are unique and either of them can be hit first.
+            await db.execute(
+                insert(User)
+                .values(external_auth_id=sub, email=email or f"{sub}@unknown.local")
+                .on_conflict_do_nothing()
+            )
+            user_id = (await db.scalars(find_user)).one()
 
         # The first message replaces this title, so only run-demo sessions keep it.
-        chat = ChatSession(user_id=user.id, title="Demo sohbet")
+        chat = ChatSession(user_id=user_id, title="Demo sohbet")
         db.add(chat)
         await db.flush()
         chat_id = chat.id
