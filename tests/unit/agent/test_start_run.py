@@ -7,16 +7,14 @@ import asyncio
 from uuid import UUID, uuid4
 
 import pytest
-from fastapi.testclient import TestClient
 from faststream.rabbit.testing import TestRabbitBroker
 
 from core.exceptions import ConflictError, NotFoundError, ValidationError
 from core.rabbitmq import AGENT_RUNS_QUEUE, RunPublisher, RunRequested, create_broker
-from features.agent import registration
 from features.agent.internal.repository import CHAT_BUSY
 from features.agent.models import RunStatus
-from features.auth.dependencies import CurrentUser, get_current_user
-from tests.unit.agent.fakes import (
+from tests.shared.auth import STRANGER, USER, signed_in_client
+from tests.shared.fakes import (
     FakeOrchestrator,
     FakeProgressBus,
     FakePublisher,
@@ -24,9 +22,6 @@ from tests.unit.agent.fakes import (
     FakeSessions,
     make_facade,
 )
-
-USER = CurrentUser(sub="u1", email="u1@example.com", roles={"user"})
-STRANGER = CurrentUser(sub="u2", email="u2@example.com", roles={"user"})
 
 
 def test_start_run_publishes_run_requested_with_the_run_id():
@@ -106,24 +101,10 @@ def test_publish_gives_up_when_rabbitmq_does_not_answer(monkeypatch):
         asyncio.run(RunPublisher(HangingBroker()).publish(uuid4()))
 
 
-def _override(facade, user: CurrentUser = USER):
-    import main
-
-    main.app.dependency_overrides[get_current_user] = lambda: user
-    main.app.dependency_overrides[registration.get_agent_facade] = lambda: facade
-    return main.app
-
-
 def test_post_runs_returns_202_with_run_id_and_session_id():
     publisher = FakePublisher()
-    app = _override(make_facade(publisher=publisher))
-    try:
-        # No `with TestClient(...)`: the lifespan (real RabbitMQ connect) must not run.
-        response = TestClient(app).post(
-            "/agent/runs", json={"message": "laptop", "session_id": None}
-        )
-    finally:
-        app.dependency_overrides.clear()
+    with signed_in_client(facade=make_facade(publisher=publisher)) as client:
+        response = client.post("/agent/runs", json={"message": "laptop", "session_id": None})
 
     assert response.status_code == 202
     body = response.json()
@@ -134,11 +115,8 @@ def test_post_runs_returns_202_with_run_id_and_session_id():
 
 def test_post_runs_returns_422_when_ingress_blocks():
     publisher = FakePublisher()
-    app = _override(make_facade(publisher=publisher, max_chars=10))
-    try:
-        response = TestClient(app).post("/agent/runs", json={"message": "x" * 11})
-    finally:
-        app.dependency_overrides.clear()
+    with signed_in_client(facade=make_facade(publisher=publisher, max_chars=10)) as client:
+        response = client.post("/agent/runs", json={"message": "x" * 11})
 
     assert response.status_code == 422
     assert publisher.published == []
@@ -149,11 +127,8 @@ def test_a_chat_with_an_active_run_gives_409_and_publishes_nothing(path):
     repository, publisher = FakeRepository(), FakePublisher()
     run_id = repository.add_run(status=RunStatus.FAILED)
     repository.chat_busy = True
-    app = _override(make_facade(repository=repository, publisher=publisher))
-    try:
-        response = TestClient(app).post(path.format(id=run_id), json={"message": "laptop"})
-    finally:
-        app.dependency_overrides.clear()
+    with signed_in_client(facade=make_facade(repository=repository, publisher=publisher)) as client:
+        response = client.post(path.format(id=run_id), json={"message": "laptop"})
 
     assert response.status_code == 409
     assert response.json() == {"detail": CHAT_BUSY}
@@ -219,18 +194,15 @@ def test_resume_queues_a_failed_run_and_tells_the_sse_clients():
     repository, publisher, bus = FakeRepository(), FakePublisher(), FakeProgressBus()
     orchestrator = FakeOrchestrator()
     run_id = repository.add_run(status=RunStatus.FAILED)
-    app = _override(
-        make_facade(
+    with signed_in_client(
+        facade=make_facade(
             repository=repository,
             publisher=publisher,
             orchestrator=orchestrator,
             progress_bus=bus,
         )
-    )
-    try:
-        response = TestClient(app).post(f"/agent/runs/{run_id}/resume")
-    finally:
-        app.dependency_overrides.clear()
+    ) as client:
+        response = client.post(f"/agent/runs/{run_id}/resume")
 
     assert response.status_code == 202
     assert response.json()["status"] == "queued"
@@ -263,11 +235,8 @@ def test_resume_of_an_active_or_completed_run_is_refused(status):
 )
 def test_stranger_gets_404_over_http(method, path):
     facade, _, run_id = _owned_run(status=RunStatus.FAILED)
-    app = _override(facade, STRANGER)
-    try:
-        response = getattr(TestClient(app), method)(path.format(id=run_id))
-    finally:
-        app.dependency_overrides.clear()
+    with signed_in_client(STRANGER, facade=facade) as client:
+        response = getattr(client, method)(path.format(id=run_id))
 
     assert response.status_code == 404
 
@@ -275,11 +244,8 @@ def test_stranger_gets_404_over_http(method, path):
 @pytest.mark.parametrize("path", ["/agent/runs/{id}", "/agent/runs/{id}/result"])
 def test_owner_gets_200_over_http(path):
     facade, _, run_id = _owned_run()
-    app = _override(facade)  # USER owns the run
-    try:
-        response = TestClient(app).get(path.format(id=run_id))
-    finally:
-        app.dependency_overrides.clear()
+    with signed_in_client(facade=facade) as client:  # USER owns the run
+        response = client.get(path.format(id=run_id))
 
     assert response.status_code == 200
     assert response.json()["id"] == str(run_id)

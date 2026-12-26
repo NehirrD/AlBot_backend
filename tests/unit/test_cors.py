@@ -2,9 +2,8 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from features.agent.registration import get_agent_facade
-from features.auth.dependencies import CurrentUser, get_current_user
 from main import app
+from tests.shared.auth import signed_in_client
 
 FRONTEND = "http://localhost:5173"
 client = TestClient(app)
@@ -51,12 +50,8 @@ def test_sse_response_carries_the_cors_header():
 
             return events()
 
-    app.dependency_overrides[get_agent_facade] = FakeFacade
-    app.dependency_overrides[get_current_user] = lambda: CurrentUser("sub", None, {"user"})
-    try:
-        response = client.get(f"/agent/runs/{uuid4()}/events", headers={"Origin": FRONTEND})
-    finally:
-        app.dependency_overrides.clear()
+    with signed_in_client(facade=FakeFacade()) as signed_in:
+        response = signed_in.get(f"/agent/runs/{uuid4()}/events", headers={"Origin": FRONTEND})
 
     assert response.headers["content-type"].startswith("text/event-stream")
     assert response.headers["access-control-allow-origin"] == FRONTEND

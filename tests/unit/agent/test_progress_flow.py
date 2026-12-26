@@ -9,22 +9,25 @@ from contextlib import asynccontextmanager
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
 
 from core.exceptions import NotFoundError
 from features.agent import registration
-from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
-from features.agent.internal.gateways import FakeDataset, StepContext
-from features.agent.internal.orchestrator import Orchestrator
 from features.agent.internal.progress import replay_then_live
 from features.agent.internal.run_output import RunOutput
 from features.agent.models import RunStatus
 from features.agent.pipelines.guards.banned_words import WORD_MASK
 from features.agent.pipelines.guards.pii_masking import EMAIL_MASK
-from features.auth.dependencies import CurrentUser, get_current_user
-from tests.unit.agent.fakes import FakeProgressBus, FakeRepository, JournalRepository, make_facade
-from tests.unit.agent.test_orchestrator_smoke import FakeLLM
+from tests.shared.auth import signed_in_client
+from tests.shared.data import make_dossier
+from tests.shared.fakes import (
+    FakeLLM,
+    FakeProgressBus,
+    FakeRepository,
+    JournalRepository,
+    make_facade,
+    make_orchestrator,
+)
 
 
 class LeakyLLM(FakeLLM):
@@ -44,12 +47,8 @@ class LeakyLLM(FakeLLM):
 def run_orchestrator(bus: FakeProgressBus, log: list[str]) -> tuple[JournalRepository, Step]:
     repository = JournalRepository(log)
     output = RunOutput(registration.build_egress_pipeline(), bus)
-    steps = registration.build_steps()
-    orchestrator = Orchestrator(
-        steps, StepContext(llm=LeakyLLM(), dataset=FakeDataset()), repository, output
-    )
-    dossier = ContextDossier(run_id=uuid4(), session_id=uuid4(), user_query="laptop")
-    return repository, asyncio.run(orchestrator.run(dossier))
+    orchestrator = make_orchestrator(LeakyLLM(), repository, output=output)
+    return repository, asyncio.run(orchestrator.run(make_dossier("laptop")))
 
 
 # --- worker side -------------------------------------------------------------
@@ -161,8 +160,6 @@ def test_subscribes_before_replay_and_merges_without_duplicates():
 
 
 def test_sse_endpoint_replays_a_finished_run_and_closes():
-    import main
-
     repository = FakeRepository()
     run_id = repository.add_run(
         status=RunStatus.COMPLETED,
@@ -173,14 +170,9 @@ def test_sse_endpoint_replays_a_finished_run_and_closes():
         ],
     )
     facade = make_facade(repository=repository)
-    main.app.dependency_overrides[get_current_user] = lambda: CurrentUser("u1", None, {"user"})
-    main.app.dependency_overrides[registration.get_agent_facade] = lambda: facade
-    try:
-        client = TestClient(main.app)
+    with signed_in_client(facade=facade) as client:
         response = client.get(f"/agent/runs/{run_id}/events", headers={"Last-Event-ID": "2"})
         missing = client.get(f"/agent/runs/{uuid4()}/events")
-    finally:
-        main.app.dependency_overrides.clear()
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
