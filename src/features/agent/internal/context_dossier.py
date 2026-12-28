@@ -18,6 +18,8 @@ class ContextDossier:
     saved: int = 0  # number of events already written to the DB
     # agent_runs.claimed_by of the worker attempt that runs this; None = no claim (run-demo)
     claim_id: str | None = None
+    # Older chat messages (oldest first). Read from the database, not saved in the snapshot.
+    history: list[dict] = field(default_factory=list)
 
     @property
     def round(self) -> int:

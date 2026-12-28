@@ -135,3 +135,56 @@ async def _recommendations_by_run(
     for rec, product in rows.all():
         by_run.setdefault(rec.run_id, []).append(RecommendationResponse.from_rows(rec, product))
     return by_run
+
+
+# We never read more than this number of old messages from the database.
+HISTORY_MAX_MESSAGES = 30
+
+
+async def history_before(db: AsyncSession, session_id: UUID, message_id: UUID) -> list[dict]:
+    """Messages that came before ``message_id``, oldest first.
+    Only user messages and final answers are here. Agent steps are not chat messages.
+    """
+    # The position of the current user message in the chat.
+    current = select(ChatMessage.sequence).where(ChatMessage.id == message_id).scalar_subquery()
+    messages = list(
+        await db.scalars(
+            select(ChatMessage)
+            .where(
+                ChatMessage.session_id == session_id,
+                ChatMessage.sequence < current,
+                ChatMessage.is_deleted.is_(False),
+                ChatMessage.role.in_([MessageRole.USER, MessageRole.ASSISTANT]),
+            )
+            .order_by(ChatMessage.sequence.desc())  # newest first, due to the limit
+            .limit(HISTORY_MAX_MESSAGES)
+        )
+    )
+    messages.reverse()  # oldest first
+
+    # Find the products that each answer recommended.
+    run_ids = [
+        UUID(m.meta["run_id"])
+        for m in messages
+        if m.role == MessageRole.ASSISTANT and m.meta and m.meta.get("run_id")
+    ]
+    products: dict[str, list[dict]] = {}
+    if run_ids:
+        rows = await db.execute(
+            select(Recommendation.run_id, Product.title, Product.price)
+            .join(Product, Product.id == Recommendation.product_id)
+            .where(Recommendation.run_id.in_(run_ids))
+            .order_by(Recommendation.rank)
+        )
+        for run_id, title, price in rows.all():
+            products.setdefault(str(run_id), []).append(
+                {"title": title, "price": float(price) if price is not None else None}
+            )
+
+    history = []
+    for m in messages:
+        item = {"role": m.role.value, "text": m.content["text"]}
+        if m.role == MessageRole.ASSISTANT and m.meta:
+            item["products"] = products.get(m.meta.get("run_id"), [])
+        history.append(item)
+    return history

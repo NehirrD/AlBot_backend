@@ -21,15 +21,25 @@ class PlanStep(BaseStep):
             if replanning
             else "İsteğini analiz ediyorum, bu birkaç saniye sürebilir..."
         )
+        history = context_dossier.history
         if replanning:
             payload = {
                 "user_request": context_dossier.user_query,
                 "previous_filters": state.filters,
                 "result": {"passed": len(state.valid_ids), "total": len(state.product_ids)},
             }
+            if history:
+                payload["history"] = history
             system, user = REPLAN_SYSTEM_PROMPT, json.dumps(payload, ensure_ascii=False)
+        elif history:
+            # Not the first message: send the history with the new request.
+            payload = {"history": history, "user_request": context_dossier.user_query}
+            system, user = PLAN_SYSTEM_PROMPT, json.dumps(payload, ensure_ascii=False)
         else:
+            # First message of the chat: same as before.
             system, user = PLAN_SYSTEM_PROMPT, context_dossier.user_query
+
+        # Ask the LLM. This runs for all three cases above.
         result = await ctx.llm.ask_json(
             model=PLAN_MODEL,
             system=system,

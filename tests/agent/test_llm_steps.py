@@ -22,6 +22,7 @@ from features.agent.internal.prompts import (
 from features.agent.internal.run_state import RunState
 from features.agent.steps.plan import PlanStep
 from features.agent.steps.rank import RankResponse, RankStep
+from features.chat.domain import trim_history
 
 
 def _metrics(alias, prompt_tokens=12):
@@ -230,3 +231,22 @@ def test_rank_adapter_failure_keeps_fallback_and_failed_call_telemetry():
     assert [rec["product_id"] for rec in dossier.state.recommendations] == ["p2", "p1"]
     assert result.llm_calls == calls
     assert "fallback used" in result.summary
+
+
+def test_trim_history_keeps_the_newest_messages():
+    old = {"role": "user", "text": "a" * 100}
+    new = {"role": "user", "text": "b" * 100}
+
+    # There is space for only one message.
+    assert trim_history([old, new], max_chars=150) == [new]
+
+
+def test_plan_sends_history_to_the_llm():
+    history = [{"role": "user", "text": "oyun laptopu"}]
+    llm = FakeLLMClient({SearchFilters: SearchFilters(use_case="gaming", explanation="ok")})
+    dossier = ContextDossier(uuid4(), uuid4(), "daha ucuz olsun", history=history)
+
+    asyncio.run(PlanStep().run(dossier, StepContext(llm=llm, dataset=FakeDataset()), _no_progress))
+
+    sent = json.loads(llm.requests[0]["user"])
+    assert sent == {"history": history, "user_request": "daha ucuz olsun"}

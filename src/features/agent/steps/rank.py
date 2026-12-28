@@ -49,6 +49,9 @@ class RankStep(BaseStep):
                 "requirements": (state.filters or {}).get("requirements", {}),
                 "candidates": products,
             }
+            # Send old messages so the LLM knows what "cheaper" means.
+            if context_dossier.history:
+                payload["history"] = context_dossier.history
             result = await ctx.llm.ask_json(
                 model=RANK_MODEL,
                 system=RANK_SYSTEM_PROMPT,
