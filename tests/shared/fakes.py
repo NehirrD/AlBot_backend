@@ -1,19 +1,115 @@
-"""In-memory fakes for the agent tests: no database, no RabbitMQ, no Redis, no LLM."""
+"""In-memory fakes for the outside world: no database, no RabbitMQ, no Redis, no LLM."""
 
+import json
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+from pydantic import BaseModel
+
 from core.exceptions import ConflictError
+from features.agent import registration
 from features.agent.facade import AgentFacade
 from features.agent.internal.context_dossier import ContextDossier
 from features.agent.internal.fsm import Step
+from features.agent.internal.gateways import FakeDataset, StepContext
+from features.agent.internal.llm_client import LLMCallMetrics, LLMResult
+from features.agent.internal.orchestrator import Orchestrator
 from features.agent.internal.progress import RUN_FAILED, RUN_RESUMED
+from features.agent.internal.prompts import (
+    PLAN_SYSTEM_PROMPT,
+    RANK_SYSTEM_PROMPT,
+    REPLAN_SYSTEM_PROMPT,
+)
 from features.agent.internal.repository import CHAT_BUSY
 from features.agent.models import RunStatus
 from features.agent.pipelines.egress import EgressPipeline
 from features.agent.pipelines.guards.max_length import MaxLengthGuard
 from features.agent.pipelines.ingress import IngressPipeline
+from tests.shared.data import make_dossier
+
+
+def llm_call(alias: str, **overrides) -> LLMCallMetrics:
+    """The metrics of one successful LLM request."""
+    values = {
+        "model": f"provider/{alias}",
+        "prompt_tokens": 12,
+        "completion_tokens": 6,
+        "duration_ms": 34,
+    }
+    return LLMCallMetrics(alias=alias, **values | overrides)
+
+
+class FakeLLM:
+    """LLMClient stub (no network). ``ask_json`` answers PLAN, REPLAN and RANK requests
+    by calling the ``plan`` / ``replan`` / ``rank`` hooks, which subclasses override.
+    ``answers`` (schema -> value) returns a fixed value instead.
+    Every request is recorded in ``requests`` and reported as one LLM call.
+    """
+
+    def __init__(self, cost_usd: float | None = None, answers: dict[type, BaseModel] | None = None):
+        self.cost_usd = cost_usd
+        self.answers = answers or {}
+        self.requests: list[dict] = []
+
+    async def plan(self, query: str) -> dict:
+        return {
+            "use_case": "gaming",
+            "explanation": "Gaming needs a dedicated GPU.",
+            "keywords": ["gaming laptop"],
+            "requirements": {"min_ram_gb": 16, "gpu": "dedicated"},
+            "max_price": 50000,
+            "min_price": None,
+        }
+
+    async def rank(self, query: str, filters: dict, products: list[dict]) -> dict:
+        return {
+            "recommendations": [
+                {"id": "2", "score": 90, "reason": "RTX 4050 within budget."},
+                {"id": "1", "score": 80, "reason": "Cheaper RTX 3050."},
+            ]
+        }
+
+    async def replan(self, query: str, filters: dict, passed: int, total: int) -> dict:
+        return await FakeLLM.plan(self, query)
+
+    async def ask_json(self, model, system, user, schema, temperature=None):
+        self.requests.append(
+            {
+                "model": model,
+                "system": system,
+                "user": user,
+                "schema": schema,
+                "temperature": temperature,
+            }
+        )
+        calls = [llm_call(model, cost_usd=self.cost_usd)]
+        if schema in self.answers:
+            return LLMResult(value=self.answers[schema], calls=calls)
+        if system == REPLAN_SYSTEM_PROMPT:
+            payload = json.loads(user)
+            raw = await self.replan(
+                payload["user_request"],
+                payload["previous_filters"],
+                payload["result"]["passed"],
+                payload["result"]["total"],
+            )
+        elif system == PLAN_SYSTEM_PROMPT:
+            raw = await self.plan(user)
+        elif system == RANK_SYSTEM_PROMPT:
+            payload = json.loads(user)
+            raw = await self.rank(
+                payload["user_request"],
+                {"requirements": payload["requirements"]},
+                payload["candidates"],
+            )
+        else:
+            raise AssertionError(f"unexpected system prompt: {system[:40]}")
+        return LLMResult(value=schema.model_validate(raw), calls=calls)
+
+
+async def no_progress(message: str) -> None:
+    """No-op progress emitter for tests that call a step directly."""
 
 
 class FakeRun:
@@ -96,8 +192,8 @@ class FakeRepository:
         job = self.runs.get(run_id)
         if job is None:
             return None
-        dossier = ContextDossier(
-            run_id=run_id, session_id=job.session_id, user_query=self.messages.get(run_id, "laptop")
+        dossier = make_dossier(
+            self.messages.get(run_id, "laptop"), run_id=run_id, session_id=job.session_id
         )
         dossier.add("user_message", "user", summary=dossier.user_query)
         dossier.saved = 1
@@ -202,14 +298,25 @@ class JournalRepository:
     def __init__(self, log: list[str] | None = None):
         self.log = log if log is not None else []
         self.journal: list[dict] = []
-        self.updates: list[dict] = []
+        self.checkpoints: list[dict] = []  # one entry per save_checkpoint call
         self.recommendations: list[dict] = []
 
     async def save_checkpoint(self, dossier: ContextDossier, **values) -> None:
-        for event in dossier.events[dossier.saved :]:
+        new_events = dossier.events[dossier.saved :]
+        for event in new_events:
             self.log.append(f"journal:{event['seq']}")
             self.journal.append(dict(event))
-        self.updates.append(values)
+        self.checkpoints.append(
+            {
+                "current_step": None,
+                "status": None,
+                "last_error": None,
+                "recommendations": None,
+                **values,
+                "events": [e["kind"] for e in new_events],
+                "snapshot_step": dossier.state.current_step,
+            }
+        )
         if values.get("recommendations") is not None:
             self.recommendations = values["recommendations"]
         dossier.saved = len(dossier.events)
@@ -242,4 +349,14 @@ def make_facade(
         publisher=publisher or FakePublisher(),
         session_setup=sessions or FakeSessions(),
         progress_bus=progress_bus or FakeProgressBus(),
+    )
+
+
+def make_orchestrator(llm=None, repository=None, steps=None, output=None) -> Orchestrator:
+    """The real orchestrator with the real steps, a fake LLM and the demo products."""
+    return Orchestrator(
+        steps or registration.build_steps(),
+        StepContext(llm=llm or FakeLLM(), dataset=FakeDataset()),
+        repository,
+        output,
     )

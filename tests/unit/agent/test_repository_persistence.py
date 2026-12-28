@@ -11,6 +11,7 @@ from features.agent.internal.fsm import Step
 from features.agent.internal.repository import AgentRepository, ClaimLostError
 from features.agent.models import ContextLog, RunStatus
 from features.chat.models import ChatMessage, ChatSession, MessageRole
+from tests.shared.data import make_dossier
 
 
 class FakeSession:
@@ -51,8 +52,8 @@ class FakeSession:
         self.transactions += 1
 
 
-def make_dossier(events):
-    dossier = ContextDossier(uuid4(), uuid4(), "test query")
+def dossier_with(events) -> ContextDossier:
+    dossier = make_dossier()
     for event in events:
         dossier.add(
             event["kind"],
@@ -76,7 +77,7 @@ def run_checkpoint(monkeypatch, dossier, session=None, **values):
 
 
 def test_checkpoint_maps_llm_call_data_to_context_log_fields(monkeypatch):
-    dossier = make_dossier(
+    dossier = dossier_with(
         [
             {
                 "kind": "llm_call",
@@ -106,7 +107,7 @@ def test_checkpoint_maps_llm_call_data_to_context_log_fields(monkeypatch):
 
 
 def test_retry_events_become_separate_context_log_rows(monkeypatch):
-    dossier = make_dossier(
+    dossier = dossier_with(
         [
             {
                 "kind": "llm_call",
@@ -141,7 +142,7 @@ def test_retry_events_become_separate_context_log_rows(monkeypatch):
 
 
 def test_missing_llm_usage_stays_none_and_cost_is_converted_to_decimal(monkeypatch):
-    dossier = make_dossier(
+    dossier = dossier_with(
         [
             {
                 "kind": "llm_call",
@@ -164,7 +165,7 @@ def test_missing_llm_usage_stays_none_and_cost_is_converted_to_decimal(monkeypat
 
 def test_non_llm_events_keep_existing_persistence_behavior(monkeypatch):
     event_data = {"filters": {"max_price": 50000}}
-    dossier = make_dossier([{"kind": "step_finished", "data": event_data}])
+    dossier = dossier_with([{"kind": "step_finished", "data": event_data}])
 
     session = run_checkpoint(monkeypatch, dossier)
 
@@ -179,7 +180,7 @@ def test_non_llm_events_keep_existing_persistence_behavior(monkeypatch):
 
 
 def test_checkpoint_does_not_insert_saved_events_twice(monkeypatch):
-    dossier = make_dossier(
+    dossier = dossier_with(
         [
             {
                 "kind": "llm_call",
@@ -204,7 +205,7 @@ def test_checkpoint_does_not_insert_saved_events_twice(monkeypatch):
 
 
 def test_llm_call_rows_and_run_row_share_one_transaction(monkeypatch):
-    dossier = make_dossier(
+    dossier = dossier_with(
         [
             {"kind": "step_started", "actor": "orchestrator"},
             {
@@ -226,7 +227,7 @@ def test_llm_call_rows_and_run_row_share_one_transaction(monkeypatch):
 
 def test_llm_call_model_longer_than_the_column_is_cut(monkeypatch):
     long_model = "provider/" + "x" * 80
-    dossier = make_dossier(
+    dossier = dossier_with(
         [
             {
                 "kind": "llm_call",
@@ -242,7 +243,7 @@ def test_llm_call_model_longer_than_the_column_is_cut(monkeypatch):
 
 
 def test_checkpoint_of_a_lost_claim_writes_nothing(monkeypatch):
-    dossier = make_dossier([{"kind": "step_finished"}])
+    dossier = dossier_with([{"kind": "step_finished"}])
     dossier.claim_id = "host-a:1:old-attempt"
     session = FakeSession(owned=False)
 
@@ -260,7 +261,7 @@ def test_checkpoint_of_a_lost_claim_writes_nothing(monkeypatch):
 
 
 def ranked_dossier(public_message) -> ContextDossier:
-    dossier = ContextDossier(uuid4(), uuid4(), "test query")
+    dossier = make_dossier()
     dossier.add("step_finished", "orchestrator", Step.PLAN, public_message="plan bitti")
     dossier.add("step_finished", "orchestrator", Step.RANK, public_message=public_message)
     dossier.add("run_completed", "orchestrator", Step.DONE)
@@ -294,7 +295,7 @@ def test_completed_run_writes_the_assistant_message(monkeypatch, public_message,
 
 
 def test_answer_of_a_run_without_a_rank_step_is_the_default():
-    assert ContextDossier(uuid4(), uuid4(), "test query").answer == DEFAULT_ANSWER
+    assert make_dossier().answer == DEFAULT_ANSWER
 
 
 @pytest.mark.parametrize(

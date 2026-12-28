@@ -1,8 +1,21 @@
 import json
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
 
 import httpx
 import pytest
-from docker.zitadel.seed import SeedError, ZitadelSeeder, require_local
+
+# Loaded by path: `import docker` finds the Docker SDK (a dependency of testcontainers).
+_spec = spec_from_file_location(
+    "zitadel_seed", Path(__file__).parents[3] / "docker" / "zitadel" / "seed.py"
+)
+_seed = module_from_spec(_spec)
+_spec.loader.exec_module(_seed)
+SeedError, ZitadelSeeder, require_local = (
+    _seed.SeedError,
+    _seed.ZitadelSeeder,
+    _seed.require_local,
+)
 
 
 def seeder_with(responses: dict[str, dict], calls: list[str]) -> ZitadelSeeder:

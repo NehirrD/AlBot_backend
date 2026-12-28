@@ -6,14 +6,12 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
 
-from core.database import get_db
 from features.agent.models import Recommendation, RunStatus
-from features.auth.dependencies import CurrentUser, get_current_user
 from features.catalog.models import Product, StockStatus
 from features.chat.models import ChatMessage, ChatSession, MessageRole
 from features.chat.repository import add_message
+from tests.shared.auth import signed_in_client
 
 NOW = datetime(2026, 12, 8, 10, 15, tzinfo=UTC)
 
@@ -45,14 +43,8 @@ class FakeDb:
 
 
 def get(path: str, db: FakeDb):
-    import main
-
-    main.app.dependency_overrides[get_current_user] = lambda: CurrentUser("u1", None, {"user"})
-    main.app.dependency_overrides[get_db] = lambda: db
-    try:
-        return TestClient(main.app).get(path)
-    finally:
-        main.app.dependency_overrides.clear()
+    with signed_in_client(db=db) as client:
+        return client.get(path)
 
 
 # ---- writing ----

@@ -30,11 +30,21 @@ build-backend = "poetry.core.masonry.api"
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+# tests/conftest.py sets the marker from the folder. Do not write them in the test files.
+markers = [
+    "unit: no Docker, fakes only",
+    "architecture: checks the source code and the configuration files, no Docker",
+    "integration: needs Docker, runs against a real PostgreSQL",
+]
+
 [dependency-groups]
 dev = [
     "pytest (>=9.2.0,<10.0.0)",
     "ruff (>=0.17.7,<0.18.0)",
-    "poethepoet (>=0.49.0,<0.50.0)"
+    "poethepoet (>=0.49.0,<0.50.0)",
+    "testcontainers (>=4.16.0,<5.0.0)"
 ]
 
 [tool.poe.tasks]
@@ -42,6 +52,9 @@ lint = "ruff check ."
 lint-fix = "ruff check --fix ."
 format = "ruff format ."
 format-check = "ruff format --check ."
+test = "pytest tests/unit tests/architecture"
+test-integration = "pytest tests/integration -rs"
+test-all = "pytest -rs"
 
 [tool.ruff]
 target-version = "py312"

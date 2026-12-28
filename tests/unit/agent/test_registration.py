@@ -1,7 +1,6 @@
 import asyncio
 
 import pytest
-from fastapi.testclient import TestClient
 
 from core.exceptions import ValidationError
 from features.agent import registration
@@ -19,6 +18,7 @@ from features.agent.steps.plan import PlanStep
 from features.agent.steps.rank import RankStep
 from features.agent.steps.validate import ValidateStep
 from features.agent.tools.web_search import WebSearchTool
+from tests.shared.auth import signed_in_client
 
 
 def test_lists_are_explicit_and_ordered():
@@ -71,15 +71,8 @@ def test_run_demo_rejects_blocked_message_before_starting_a_run():
 
 
 def test_run_demo_endpoint_returns_422_when_ingress_blocks():
-    import main
-    from features.auth.dependencies import CurrentUser, get_current_user
-
-    main.app.dependency_overrides[get_current_user] = lambda: CurrentUser("u1", None, {"user"})
-    main.app.dependency_overrides[registration.get_agent_facade] = _blocking_facade
-    try:
-        response = TestClient(main.app).post("/agent/run-demo", json={"query": "x" * 11})
-    finally:
-        main.app.dependency_overrides.clear()
+    with signed_in_client(facade=_blocking_facade()) as client:
+        response = client.post("/agent/run-demo", json={"query": "x" * 11})
 
     assert response.status_code == 422
     assert "too long" in response.json()["detail"]
