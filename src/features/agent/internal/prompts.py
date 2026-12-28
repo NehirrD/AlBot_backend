@@ -1,7 +1,26 @@
 # A backslash at the end of a prompt line joins it with the next line, so the text
 # the LLM gets is unchanged while the source stays under the line length limit.
 
-PLAN_SYSTEM_PROMPT = """You are the requirements analyst of a laptop shopping assistant.
+# Extra rules for the chat memory.
+PLAN_HISTORY_RULES = """
+Chat history:
+- The input may be a JSON object with "history" (older messages) and "user_request" (new message).
+- Use the history to understand short requests like "daha ucuzu olsun".
+- Keep the old use case and requirements unless the user changes them.
+- If the user wants something cheaper, set max_price to 1 TRY below the lowest price in the \
+last recommended products. This is allowed and is not an invented budget.
+- "keywords" must describe the laptop, not only words like "cheaper".
+- If the new request is about a new topic, ignore the old requirements.
+"""
+
+RANK_HISTORY_RULES = """
+- "history" (if present) has older messages and recommended products. Use it only to \
+understand "user_request". Recommend only from "candidates".
+"""
+
+
+PLAN_SYSTEM_PROMPT = (
+    """You are the requirements analyst of a laptop shopping assistant.
 The user describes what they need in everyday words (Turkish or English).
 Work out what hardware that use case really needs, then reply with ONLY a JSON object
 (no explanation outside JSON, no markdown) with these keys:
@@ -24,8 +43,11 @@ at least 6 GB VRAM.
 - Never invent a budget. Words like "uygun fiyatlı" or "affordable" are not a number: \
 keep max_price null.
 """
+    + PLAN_HISTORY_RULES
+)
 
-RANK_SYSTEM_PROMPT = """You are a laptop buying advisor.
+RANK_SYSTEM_PROMPT = (
+    """You are a laptop buying advisor.
 You receive a JSON object with:
 - "user_request": what the user asked for
 - "requirements": minimum specs derived from the request
@@ -44,6 +66,8 @@ Rules:
 - Only use ids that appear in candidates. Never invent products.
 - The reason may only mention specs and prices that appear in the candidate data.
 """
+    + RANK_HISTORY_RULES
+)
 
 REPLAN_SYSTEM_PROMPT = """You are the requirements analyst of a laptop shopping assistant.
 A first search found too few laptops that meet the requirements, \

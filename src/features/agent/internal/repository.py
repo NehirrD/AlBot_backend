@@ -16,8 +16,9 @@ from features.agent.internal.run_state import RunState
 from features.agent.models import AgentRun, ContextLog, Recommendation, RunStatus
 from features.auth.models import User
 from features.catalog.models import Product
+from features.chat.domain import trim_history
 from features.chat.models import ChatSession, MessageRole
-from features.chat.repository import add_message, lock_session
+from features.chat.repository import add_message, history_before, lock_session
 
 # Statuses of a run that still has work to do.
 ACTIVE_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING)
@@ -524,6 +525,11 @@ class AgentRepository:
                 .all()
             )
 
+            # A run without a chat message (run-demo) has no history.
+            history = []
+            if job.trigger_message_id is not None:
+                history = await history_before(db, job.session_id, job.trigger_message_id)
+
         query = next((r.summary for r in rows if r.kind == "user_message"), "")
         dossier = ContextDossier(
             run_id=job.id,
@@ -545,4 +551,5 @@ class AgentRepository:
             for r in rows
         ]
         dossier.saved = len(dossier.events)
+        dossier.history = trim_history(history)  # apply the size limit
         return dossier
