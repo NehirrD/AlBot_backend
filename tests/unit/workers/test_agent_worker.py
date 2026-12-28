@@ -15,7 +15,7 @@ from faststream.rabbit.testing import TestRabbitBroker
 from core.rabbitmq import AGENT_RUNS_DLQ, AGENT_RUNS_DLX, AGENT_RUNS_QUEUE
 from features.agent.facade import LEASE_SECONDS
 from features.agent.models import RunStatus
-from tests.agent.fakes import FakeOrchestrator, FakeRepository, make_facade
+from tests.shared.fakes import FakeOrchestrator, FakeRepository, make_facade
 from workers import agent_worker
 
 WORKER = "host-a:123"

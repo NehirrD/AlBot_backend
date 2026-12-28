@@ -302,28 +302,28 @@ Each base file also explains this in its docstring.
 1. Add a member to `Step` in `internal/fsm.py` and its allowed transitions to `TRANSITIONS` (and `DEFAULT_NEXT` if it has a default next step).
 2. Create `steps/<name>.py` with a class that subclasses `BaseStep`, sets `name = Step.<NAME>` and implements `async def run(self, context_dossier, ctx) -> StepResult`.
 3. Reach the outside world only through `ctx`. Keep `data` small and make the step safe to run twice.
-4. Add the class to `STEPS` in `registration.py` and add a test under `tests/agent/`.
+4. Add the class to `STEPS` in `registration.py` and add a test under `tests/unit/agent/`.
 
 **A tool** (`tools/base.py`)
 
 1. If it needs a new external service, add an adapter under `src/adapters/`, a field on `ToolContext` in `tools/base.py`, and fill it in `build_tool_context()` in `registration.py`.
 2. Create `tools/<name>.py` with a `BaseTool` subclass: a unique snake_case `name`, an LLM-facing `description`, an inner pydantic `Args` model, and `async def run(self, args, ctx) -> ToolResult`.
 3. Do not validate arguments or handle timeouts yourself; `internal/tool_box.py` does that.
-4. Add the class to `TOOLS` in `registration.py` (order = order offered to the LLM) and add a test (see `tests/agent/test_tool_box.py`).
+4. Add the class to `TOOLS` in `registration.py` (order = order offered to the LLM) and add a test (see `tests/unit/agent/test_tool_box.py`).
 
 **A category** (`categories/base.py`)
 
 1. Create `categories/<slug>.py` with a `Requirements` model (subclass of `BaseRequirements`) and a `Specs` model (subclass of `BaseSpecs`; `None` = not found).
 2. Write rules as plain functions `(requirements, specs) -> Verdict`, returning `UNKNOWN` when a spec is missing. Reuse `price_within_budget`.
 3. Create a `CategoryProfile` subclass that sets `slug`, `display_name`, `description`, `Requirements`, `Specs`, `plan_guidance`, `rank_guidance` and the ordered `rules` list (see `categories/laptop.py`).
-4. Add the class to `CATEGORIES` in `registration.py` and add a test (see `tests/agent/test_categories.py`). Note: steps do not read categories yet.
+4. Add the class to `CATEGORIES` in `registration.py` and add a test (see `tests/unit/agent/test_categories.py`). Note: steps do not read categories yet.
 
 **A guard** (`pipelines/base.py`)
 
 1. Create `pipelines/guards/<name>.py` with a `Guard` subclass that sets `name`.
 2. Implement `async def check(self, payload: GuardPayload) -> GuardResult`.
 3. Return `GuardResult.ok()` to pass unchanged, `GuardResult.ok(GuardPayload(...))` to pass a changed payload, or `GuardResult.block(reason)` to stop.
-4. Add the class to `INGRESS_GUARDS` or `EGRESS_GUARDS` in `registration.py` at the position it should run, and add a test (see `tests/agent/test_pipelines.py`).
+4. Add the class to `INGRESS_GUARDS` or `EGRESS_GUARDS` in `registration.py` at the position it should run, and add a test (see `tests/unit/agent/test_pipelines.py`).
 
 ### Other features
 
@@ -512,6 +512,12 @@ router.py  ->  facade.py / service  ->  domain logic
 1. **Domain events** through `core/events.py` (planned), for reactions that may happen a moment later. Data that must be saved together does not use events: the agent repository calls the functions in `chat/repository.py` with its own `db` session, so a message and its run share one transaction.
 2. **Facades.** A feature exposes what others may call in `facade.py`. Nobody imports another feature's `internal/`. Other features never import `agent`'s logic (`chat` reads its `models.py` and `dtos.py` for the history); `agent` reaches them through `ctx`. This prevents circular imports.
 
+### Checked by tests
+
+`tests/architecture/rules.py` checks the import rules of `src`: `core` and adapters import only `core`, features do not import `main` or `workers`, `agent/internal` stays private, only `registration.py` imports concrete extensions, steps reach the outside only through `ctx`, FastAPI stays in the routers, `auth/dependencies.py` and `main.py`, only `core/config.py` reads the environment, `core.database` is used only by models and repositories, and features have no import cycle.
+
+Known violations are in `EXCEPTIONS` in that file, each with its reason. The list only shrinks: an entry that is no longer needed fails the test.
+
 ## 15. Errors
 
 Services raise framework-independent errors from `core/exceptions.py`. `main.py` maps them to HTTP responses in one place.
@@ -536,12 +542,40 @@ In the worker, an error inside a step marks the run `failed`. An error while sav
 
 - Import from the package root: `from core.config import settings`, `from features.agent.facade import ...`.
 - Every directory under `src/` and `tests/` has an `__init__.py`.
-- Tests mirror the feature layout; file names start with `test_`.
+- Unit tests mirror the feature layout; file names start with `test_`. See "Tests" below.
 - Configuration comes only from `core/config.py`. Never call `os.getenv` elsewhere.
 - Secrets live in `.env` (never committed). `.env.example` lists every variable.
 - Create a new file only when you can describe its job in one sentence. Split a file when it passes about 150 lines.
 - Logs include the run id (`run=<id> step=<step> ...`) so one user's journey can be filtered.
 - Extensions are registered by hand in `registration.py`. No auto-discovery.
+
+### Tests
+
+| Group | Folder | Needs Docker | Command |
+|---|---|---|---|
+| Unit: fakes only | `tests/unit/` | No | `poe test` |
+| Architecture: import rules, config files | `tests/architecture/` | No | `poe test` |
+| Integration: real PostgreSQL | `tests/integration/` | Yes, otherwise skipped with the reason | `poe test-integration` |
+
+`poe test-all` runs everything. The folder decides the group; `tests/conftest.py` sets the marker. No group runs in CI yet.
+
+**Shared code lives in `tests/shared/`.** When something like authentication changes, one place in the tests changes:
+
+| File | What it gives |
+|---|---|
+| `auth.py` | `signed_in_client(user, facade=..., db=...)`, `USER`, `STRANGER`, `make_user()` |
+| `data.py` | `make_*` builds objects in memory, `save_*` writes rows to the test database |
+| `fakes.py` | The fakes of the LLM, the publisher, Redis and the repository; `make_facade()`, `make_orchestrator()` |
+| `containers.py`, `database.py` | The PostgreSQL container, migrations, a database per module, `run_overlapping()` |
+| `database_guard.py` | Refuses every connection except to the container of this run |
+
+How to write a test:
+
+1. Pick the folder. Logic goes to `unit`. What only PostgreSQL can prove (locks, transactions, constraints) goes to `integration`.
+2. Take users, clients, rows and fakes from `tests/shared/`. Do not build tokens, headers or user rows in a test. Only the tests of a part itself (e.g. `tests/unit/auth/test_zitadel.py`) use that part directly.
+3. Add to `tests/shared/` only what a test needs now.
+4. An integration test needs no setup: `SessionLocal` already points to the module's own copy of the migrated database. Tests of one module share that copy, so create your own rows and check only those.
+5. To test a race, do not sleep. `run_overlapping(lock, call_a, call_b)` holds a lock until PostgreSQL reports that both calls wait for it.
 
 ## 17. Implementation order (suggested)
 
